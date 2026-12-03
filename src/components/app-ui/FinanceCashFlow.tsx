@@ -10,6 +10,9 @@ import {
   type FinanceCashStatusOptionRegional,
   type FinanceCashStatusRow,
 } from '../../lib/financeCashStatus';
+import { apiBase } from '../../lib/apiBase';
+import { Permissao, usePode } from '../../lib/permissoes/Permissao';
+import { PainelFechamentoIgreja } from '../../app-ui/finance/FechamentoCaixa';
 
 const EXPLICIT_NONE = '__none__';
 
@@ -272,6 +275,54 @@ export function FinanceCashFlow() {
   const [activeChurch, setActiveChurch] = useState<FinanceCashStatusRow | null>(null);
   const [modalAllowUntil, setModalAllowUntil] = useState('');
   const [filtersReady, setFiltersReady] = useState(false);
+  // Igreja acumula o saldo dos meses anteriores? Padrão: não (mês começa zerado).
+  // null = não deu para consultar (sem permissão ou falha): mostra "—" em vez de supor "zerado".
+  const [acumulaPorIgreja, setAcumulaPorIgreja] = useState<Record<string, boolean> | null>({});
+  const podeChave = usePode();
+  // Objeto estável: o painel refaz a consulta quando a igreja muda, não a cada render desta tela.
+  const ativaId = activeChurch?.churchId;
+  const ativaNome = activeChurch?.churchName ?? '';
+  const igrejaAtiva = useMemo(() => (ativaId ? { id: ativaId, name: ativaNome } : null), [ativaId, ativaNome]);
+  const idsDasLinhas = rows.map((row) => row.churchId).join(',');
+  const [versaoAcumula, setVersaoAcumula] = useState(0);
+
+  useEffect(() => {
+    if (!idsDasLinhas) return;
+    let ativo = true;
+    const token = localStorage.getItem('mrm_token');
+    // Em lotes de 100: com centenas de igrejas a URL única passava do limite dos proxies.
+    const ids = idsDasLinhas.split(',');
+    const lotes: string[][] = [];
+    for (let i = 0; i < ids.length; i += 100) lotes.push(ids.slice(i, i + 100));
+    Promise.all(lotes.map((lote) =>
+      fetch(`${apiBase}/finance/config-caixa?churchIds=${lote.join(',')}`, { cache: 'no-store', headers: token ? { Authorization: `Bearer ${token}` } : {} })
+        .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json() as Promise<{ acumula?: Record<string, boolean> }>; })))
+      .then((partes) => { if (ativo) setAcumulaPorIgreja(Object.assign({}, ...partes.map((j) => j.acumula || {}))); })
+      .catch(() => { if (ativo) setAcumulaPorIgreja(null); });
+    return () => { ativo = false; };
+  }, [idsDasLinhas, versaoAcumula]);
+
+  async function alternarSaldoAnterior(churchId: string, acumula: boolean) {
+    setSaving(true);
+    setError('');
+    setNotice('');
+    try {
+      const token = localStorage.getItem('mrm_token');
+      const res = await fetch(`${apiBase}/finance/config-caixa`, {
+        method: 'PUT', cache: 'no-store',
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({ churchId, acumula }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(j.error || 'Não foi possível gravar.');
+      setAcumulaPorIgreja((atual) => ({ ...(atual ?? {}), [churchId]: acumula }));
+      setNotice(acumula ? 'A igreja passa a acumular o saldo dos meses anteriores.' : 'Cada mês passa a começar zerado (sem saldo anterior).');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Não foi possível gravar.');
+    } finally {
+      setSaving(false);
+    }
+  }
   const bulkAllowUntilRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -619,6 +670,7 @@ export function FinanceCashFlow() {
                   ))}
                   <th className="px-4 py-3 text-center text-xs font-semibold text-slate-700">Resumo</th>
                   <th className="px-4 py-3 text-center text-xs font-semibold text-slate-700">Abrir permanente</th>
+                  <th className="px-4 py-3 text-center text-xs font-semibold text-slate-700" title="Marcado: cada mês começa zerado, sem o saldo do mês anterior">Sem saldo anterior</th>
                   <th className="px-4 py-3 text-center text-xs font-semibold text-slate-700">Ações</th>
                 </tr>
               </thead>
@@ -672,6 +724,32 @@ export function FinanceCashFlow() {
                           </span>
                         </div>
                       </td>
+                      <td className="px-4 py-3 align-top text-center">
+                        {(() => {
+                          if (acumulaPorIgreja === null) return <span className="text-xs text-slate-400" title="Não foi possível consultar esta opção">—</span>;
+                          const zerado = !acumulaPorIgreja[row.churchId];
+                          return (
+                            <div className="flex flex-col items-center justify-center gap-1">
+                              <Permissao chave="fechamento_caixa.config.saldo_anterior" rotulo="Iniciar o mês sem saldo anterior — Abertura e Fechamento de Caixa" herda="fechamento_caixa.edit">
+                                <button
+                                  type="button"
+                                  role="switch"
+                                  aria-checked={zerado}
+                                  disabled={saving}
+                                  onClick={() => void alternarSaldoAnterior(row.churchId, zerado)}
+                                  title={zerado ? 'Cada mês começa zerado. Clique para acumular o saldo dos meses anteriores.' : 'O saldo passa de um mês para o outro. Clique para começar cada mês zerado.'}
+                                  className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${zerado ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-600'}`}
+                                >
+                                  <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${zerado ? 'translate-x-4' : 'translate-x-0.5'}`} />
+                                </button>
+                              </Permissao>
+                              <span className={`text-[10px] font-medium leading-none ${zerado ? 'text-emerald-600' : 'text-slate-400'}`}>
+                                {zerado ? 'Começa zerado' : 'Acumula saldo'}
+                              </span>
+                            </div>
+                          );
+                        })()}
+                      </td>
                       <td className="px-4 py-3 align-top">
                         <div className="flex items-center justify-center gap-1.5 opacity-80 transition-opacity group-hover:opacity-100">
                           <button
@@ -714,7 +792,7 @@ export function FinanceCashFlow() {
 
       {activeChurch && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4">
-          <div className="w-full max-w-2xl rounded-2xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-700">
+          <div className="max-h-[92vh] w-full max-w-6xl overflow-y-auto rounded-2xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-700">
             <div className="flex items-start justify-between border-b border-slate-100 dark:border-slate-800 px-6 py-5">
               <div>
                 <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">Gerenciar caixa da igreja</h2>
@@ -754,6 +832,20 @@ export function FinanceCashFlow() {
                     </div>
                   </div>
                 ))}
+              </div>
+
+              {/* Saldos do ano e fechamento com retrato (antes tela separada "Fechamento do Caixa"). */}
+              <div className="border-t border-slate-100 pt-5 dark:border-slate-800">
+                <h3 className="mb-3 text-sm font-bold text-slate-800 dark:text-slate-100">Saldos e fechamento de {year}</h3>
+                {igrejaAtiva && podeChave('fechamento_caixa.view') ? (
+                  <PainelFechamentoIgreja
+                    igreja={igrejaAtiva}
+                    ano={Number(year)}
+                    onAlterado={() => { void refreshRows(); setVersaoAcumula((v) => v + 1); }}
+                  />
+                ) : (
+                  <p className="text-xs text-slate-500 dark:text-slate-400">Sem permissão para ver os saldos e o fechamento (Permissões → Fechamento do Caixa).</p>
+                )}
               </div>
 
               <div>

@@ -1,5 +1,5 @@
 import type { Linha } from './tipos';
-import { CARGO_TXT, consultar, IGREJA_TXT, JOIN_CARGO, JOIN_PESSOA, ondePessoa, Sql, uuid, type Executor, type Filtros } from './base';
+import { CARGO_TXT, consultar, IGREJA_TXT, JOIN_CARGO, JOIN_PESSOA, lista, ondePessoa, Sql, uuids, type Executor, type Filtros } from './base';
 
 /** Relatórios de Secretaria baseados em pessoas, familiares e ocorrências. */
 
@@ -52,17 +52,21 @@ const aniversariantesDia: Executor = async (_rel, campoId, f) => {
 };
 
 // ─── 7 - Familiares ──────────────────────────────────────────────────────────
+// Duas fontes: os vínculos de família (member_family_relationships) e o
+// Cônjuge / Pai / Mãe escritos no próprio cadastro do membro. Do cadastro só
+// entra quem ainda não tem vínculo equivalente, para não sair repetido.
 const familiares: Executor = async (_rel, campoId, f) => {
   const s = new Sql();
-  const onde = ondePessoa(s, campoId, f);
-  onde.push('fr.deleted_at is null');
-  if (f.pessoa?.trim()) onde.push(`m.full_name ilike ${s.p(`%${f.pessoa.trim()}%`)}`);
+  const base = ondePessoa(s, campoId, f);
+  if (f.pessoa?.trim()) base.push(`m.full_name ilike ${s.p(`%${f.pessoa.trim()}%`)}`);
+
+  const onde = [...base, 'fr.deleted_at is null'];
   if (f.parentesco && PARENTESCO[f.parentesco]) onde.push(`fr.relationship_type = ${s.p(f.parentesco)}`);
   const ai = data(f.anivInicial), af = data(f.anivFinal);
   const nasc = 'coalesce(rm.birth_date, fr.related_birth_date)';
   if (ai) onde.push(`to_char(${nasc},'MM-DD') >= to_char(${s.p(ai)}::date,'MM-DD')`);
   if (af) onde.push(`to_char(${nasc},'MM-DD') <= to_char(${s.p(af)}::date,'MM-DD')`);
-  const ls = await consultar(`
+  const vinculos = `
     select m.rol as matricula, m.full_name as nome_pessoa, coalesce(m.rol::text || ' - ', '') || m.full_name as pessoa,
       coalesce(rm.full_name, fr.related_name) as familiar, fr.relationship_type as parentesco, ${nasc} as "nascimentoFamiliar",
       coalesce(rm.gender, fr.related_gender) as "sexoFamiliar"
@@ -70,18 +74,53 @@ const familiares: Executor = async (_rel, campoId, f) => {
     join members m on m.id = fr.member_id
     ${JOIN_PESSOA}
     left join members rm on rm.id = fr.related_member_id
-    where ${onde.join(' and ')}
-    order by ${f.ordem === 'nome' ? 'm.full_name' : 'm.rol nulls last, m.full_name'}, fr.relationship_type`, s.params);
-  ls.forEach((l) => { l.parentesco = PARENTESCO[String(l.parentesco)] ?? l.parentesco; });
+    where ${onde.join(' and ')}`;
+
+  // O cadastro não tem data de nascimento do familiar: com filtro de aniversário, fica de fora.
+  // Filho(a), Irmão(ã) e Outro não existem no cadastro.
+  const tiposCadastro = f.parentesco === 'CONJUGE' ? ['CONJUGE_CAD'] : f.parentesco === 'PAI_MAE' ? ['PAI', 'MAE'] : f.parentesco ? [] : ['CONJUGE_CAD', 'PAI', 'MAE'];
+  const usarCadastro = !ai && !af && tiposCadastro.length > 0;
+  const cadastro = usarCadastro ? `
+    select m.rol as matricula, m.full_name as nome_pessoa, coalesce(m.rol::text || ' - ', '') || m.full_name as pessoa,
+      trim(v.nome) as familiar, v.tipo as parentesco, null::date as "nascimentoFamiliar", v.sexo as "sexoFamiliar"
+    from members m
+    ${JOIN_PESSOA}
+    cross join lateral (values ('CONJUGE_CAD', m.spouse_name, null::text), ('PAI', m.father_name, 'Masculino'), ('MAE', m.mother_name, 'Feminino')) v(tipo, nome, sexo)
+    where ${base.join(' and ')}
+      and v.tipo = any(${s.p(tiposCadastro)}::text[])
+      and nullif(trim(v.nome), '') is not null
+      and not exists (
+        select 1 from member_family_relationships fr2
+        left join members rm2 on rm2.id = fr2.related_member_id
+        where fr2.member_id = m.id and fr2.deleted_at is null
+          and case when v.tipo = 'CONJUGE_CAD' then fr2.relationship_type = 'CONJUGE'
+                   else fr2.relationship_type = 'PAI_MAE' and lower(trim(coalesce(rm2.full_name, fr2.related_name, ''))) = lower(trim(v.nome)) end)` : '';
+
+  const porNome = f.ordem === 'nome';
+  // Ordena no banco antes do limite de linhas: senão, acima do teto, sobra um pedaço qualquer da união.
+  const ordemSql = porNome ? 'u.nome_pessoa, u.matricula' : 'u.matricula nulls last, u.nome_pessoa';
+  const ls = await consultar(`select * from (${cadastro ? `${vinculos} union all ${cadastro}` : vinculos}) u order by ${ordemSql}`, s.params);
+  const ORDEM_PARENTESCO: Record<string, number> = { CONJUGE: 1, CONJUGE_CAD: 1, PAI: 2, MAE: 3, PAI_MAE: 4, FILHO: 5, IRMAO: 6, OUTRO: 7 };
+  ls.sort((a, b) => {
+    if (!porNome) {
+      const ra = a.matricula == null ? Infinity : Number(a.matricula), rb = b.matricula == null ? Infinity : Number(b.matricula);
+      if (ra !== rb) return ra - rb;
+    }
+    const n = String(a.nome_pessoa ?? '').localeCompare(String(b.nome_pessoa ?? ''), 'pt-BR');
+    if (n) return n;
+    return (ORDEM_PARENTESCO[String(a.parentesco)] ?? 9) - (ORDEM_PARENTESCO[String(b.parentesco)] ?? 9);
+  });
+  const ROTULO_CADASTRO: Record<string, string> = { CONJUGE_CAD: 'Cônjuge (cadastro)', PAI: 'Pai (cadastro)', MAE: 'Mãe (cadastro)' };
+  ls.forEach((l) => { l.parentesco = ROTULO_CADASTRO[String(l.parentesco)] ?? PARENTESCO[String(l.parentesco)] ?? l.parentesco; });
   return ls;
 };
 
 // ─── Ocorrências (9, 11, 23) ─────────────────────────────────────────────────
 function ondeOcorrencia(s: Sql, campoId: string, f: Filtros) {
   const onde = [`r.campo_id = ${s.p(campoId)}::uuid`, 'm.deleted_at is null'];
-  if (uuid(f.igreja)) onde.push(`o.church_id = ${s.p(f.igreja)}::uuid`);
-  if (uuid(f.regional)) onde.push(`c.regional_id = ${s.p(f.regional)}::uuid`);
-  if (f.zona?.trim()) onde.push(`c.zone = ${s.p(f.zona.trim())}`);
+  if (uuids(f.igreja)) onde.push(`o.church_id = any(${s.p(uuids(f.igreja))}::uuid[])`);
+  if (uuids(f.regional)) onde.push(`c.regional_id = any(${s.p(uuids(f.regional))}::uuid[])`);
+  if (lista(f.zona)) onde.push(`c.zone = any(${s.p(lista(f.zona))}::text[])`);
   if (f.ocorrencia?.trim()) onde.push(`o.name ilike ${s.p(`%${f.ocorrencia.trim()}%`)}`);
   if (f.tipoOcorrencia && f.tipoOcorrencia !== 'todas') onde.push(`coalesce(o.metadata->>'tipo','Normal') = ${s.p(f.tipoOcorrencia)}`);
   const di = data(f.dataInicial), df = data(f.dataFinal);
@@ -140,7 +179,7 @@ const faixaEtaria: Executor = async (rel, campoId, f) => {
   const s = new Sql();
   const onde = ondePessoa(s, campoId, f);
   return consultar(`select ${rel === 'por_igreja' ? `${IGREJA_TXT}` : "'Todas as igrejas'"} as igreja, ${FAIXA} as faixa,
-      count(*) filter (where m.gender = 'Masculino')::int as masculino, count(*) filter (where m.gender = 'Feminino')::int as feminino, count(*)::int as qtde
+      count(*) filter (where lower(m.gender) = 'masculino')::int as masculino, count(*) filter (where lower(m.gender) = 'feminino')::int as feminino, count(*) filter (where coalesce(lower(m.gender), '') not in ('masculino', 'feminino'))::int as "semSexo", count(*)::int as qtde
     from members m ${JOIN_PESSOA} where ${onde.join(' and ')} group by 1, 2 order by 1, 2`, s.params);
 };
 
@@ -150,7 +189,7 @@ const estatisticaCargos: Executor = async (_rel, campoId, f) => {
   const onde = ondePessoa(s, campoId, f);
   const ig = f.agrupar === '1' ? IGREJA_TXT : "'Todas as igrejas'";
   return consultar(`select ${ig} as igreja, ${CARGO_TXT} as cargo, min(coalesce(et.level, 0)) as nivel,
-      count(*) filter (where m.gender = 'Masculino')::int as masculino, count(*) filter (where m.gender = 'Feminino')::int as feminino, count(*)::int as qtde
+      count(*) filter (where lower(m.gender) = 'masculino')::int as masculino, count(*) filter (where lower(m.gender) = 'feminino')::int as feminino, count(*) filter (where coalesce(lower(m.gender), '') not in ('masculino', 'feminino'))::int as "semSexo", count(*)::int as qtde
     from members m ${JOIN_PESSOA} ${JOIN_CARGO} where ${onde.join(' and ')}
     group by 1, 2 order by 1, ${f.ordem === 'total' ? 'qtde desc' : 'nivel desc, cargo'}`, s.params);
 };
@@ -242,10 +281,10 @@ const pessoas: Executor = async (rel, campoId, f) => {
   if (rf != null) onde.push(`m.rol <= ${s.p(rf)}`);
   if (f.situacaoIgreja === 'ativa') onde.push(`coalesce(c.status,'active') = 'active'`);
   if (f.situacaoIgreja === 'inativa') onde.push(`coalesce(c.status,'active') <> 'active'`);
-  if (uuid(f.cargo)) onde.push(`m.ecclesiastical_title_id = ${s.p(f.cargo)}::uuid`);
+  if (uuids(f.cargo)) onde.push(`m.ecclesiastical_title_id = any(${s.p(uuids(f.cargo))}::uuid[])`);
   if (f.obreiros === 'sim') onde.push('coalesce(et.level,0) >= 1');
   if (f.obreiros === 'nao') onde.push('coalesce(et.level,0) < 1');
-  if (f.sexo) onde.push(`m.gender = ${s.p(f.sexo)}`);
+  if (f.sexo) onde.push(`lower(m.gender) = lower(${s.p(f.sexo)})`);
   if (f.estadoCivil) onde.push(`m.marital_status = ${s.p(f.estadoCivil)}`);
   if (f.secao?.trim()) onde.push(`m.voter_section = ${s.p(f.secao.trim())}`);
   if (f.zonaEleitoral?.trim()) onde.push(`m.voter_zone = ${s.p(f.zonaEleitoral.trim())}`);
@@ -265,7 +304,7 @@ const pessoas: Executor = async (rel, campoId, f) => {
   if (ci) onde.push(`coalesce(m.membership_date, m.created_at::date) >= ${s.p(ci)}::date`);
   if (cf) onde.push(`coalesce(m.membership_date, m.created_at::date) <= ${s.p(cf)}::date`);
   // Um casal por linha: com cônjuge vinculado, fica a linha do marido; com só o nome do cônjuge, a pessoa.
-  if (rel === 'casais') onde.push(`(sp.id is not null or coalesce(m.spouse_name,'') <> '') and (sp.id is null or m.gender = 'Masculino' or sp.gender is distinct from 'Masculino')`);
+  if (rel === 'casais') onde.push(`(sp.id is not null or coalesce(m.spouse_name,'') <> '') and (sp.id is null or lower(m.gender) = 'masculino' or lower(sp.gender) is distinct from 'masculino')`);
   if (rel === 'emails') onde.push(`coalesce(m.email,'') <> ''`);
   if (rel === 'telefone_email') onde.push(`(coalesce(m.email,'') <> '' or coalesce(m.mobile,'') <> '' or coalesce(m.phone,'') <> '')`);
 

@@ -3,6 +3,9 @@ import { prisma } from "@/lib/prisma";
 import { withAuth } from "@/lib/auth";
 import { isRestrictedToOwnChurch } from "@/lib/helpers";
 import { randomUUID } from "crypto";
+import { emLotes, estornarFechamentos, registrarFechamento } from "@/lib/financeiro/fechamento";
+import { limitesDoMes } from "@/lib/financeiro/saldos";
+import { pode } from "@/lib/permissoes/servidor";
 
 async function listScopedChurchRows({ user, churchIds = [] as string[], regionalIds = [] as string[] }) {
   const conditions: string[] = ["c.deleted_at IS NULL"];
@@ -52,6 +55,25 @@ export async function POST(req: NextRequest) {
         updatedCount++;
       }
     }
-    return NextResponse.json({ updatedCount, churches: scopedChurches.length, months: selectedMonths, action: normalizedAction, skippedPermanent });
+    // Um fechamento só (04/12/2026): Fechar também grava o retrato do mês
+    // (saldo anterior, entradas, saídas, saldo final); Abrir estorna o retrato.
+    const nome = user.fullName || user.email || "Usuário";
+    const fechadas = scopedChurches.filter((c) => !c.permanentOpen).map((c) => c.churchId);
+    let retratos = 0;
+    // O retrato segue as chaves de /finance/fechamentos: sem elas, abre/fecha o caixa como antes, sem mexer no retrato.
+    const podeRetrato = normalizedAction === "close" ? await pode(user, "fechamento_caixa.fechamento.fechar")
+      : normalizedAction === "open" ? await pode(user, "fechamento_caixa.fechamento.estornar") : false;
+    if (podeRetrato && normalizedAction === "close") {
+      const hoje = new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10);
+      const jaComecaram = selectedMonths.filter((m) => limitesDoMes(referenceYear, m).de <= hoje);
+      const pares = fechadas.flatMap((churchId) => jaComecaram.map((mes) => ({ churchId, mes })));
+      await emLotes(pares, 6, async ({ churchId, mes }) => {
+        await registrarFechamento(churchId, referenceYear, mes, operatorId, nome, notes || null, false);
+        retratos++;
+      });
+    } else if (podeRetrato && normalizedAction === "open") {
+      retratos = await estornarFechamentos(scopedChurches.map((c) => c.churchId), referenceYear, selectedMonths, operatorId, nome);
+    }
+    return NextResponse.json({ updatedCount, churches: scopedChurches.length, months: selectedMonths, action: normalizedAction, skippedPermanent, retratos });
   });
 }

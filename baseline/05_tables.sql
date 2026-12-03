@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-03T03:48:07.739Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-03T12:22:38.243Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline ab03949a32cf5d2e
+-- Baseline 1cfa4027bf46ec50
 
 -- Tabelas (colunas, defaults, not null, identity, generated)
 
@@ -3255,6 +3255,14 @@ create table if not exists "public"."field" (
   "headquarters_name" character varying(255),
   "password" character varying(255) default ''::character varying,
   "id" uuid default gen_random_uuid() not null
+);
+
+create table if not exists "public"."financeiro_config_igreja" (
+  "church_id" uuid not null,
+  "acumular_saldo" boolean default false not null,
+  "updated_by" uuid,
+  "updated_by_nome" character varying(255),
+  "updated_at" timestamp(6) with time zone default now() not null
 );
 
 create table if not exists "public"."financeiro_fechamentos" (

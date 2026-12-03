@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-03T03:48:07.746Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-03T12:22:38.250Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline ab03949a32cf5d2e
+-- Baseline 1cfa4027bf46ec50
 
 -- Row Level Security
 alter table "public"."_prisma_migrations" enable row level security;
@@ -208,6 +208,7 @@ alter table "public"."feed_post_likes" enable row level security;
 alter table "public"."feed_posts" enable row level security;
 alter table "public"."feed_stories" enable row level security;
 alter table "public"."field" enable row level security;
+alter table "public"."financeiro_config_igreja" enable row level security;
 alter table "public"."financeiro_fechamentos" enable row level security;
 alter table "public"."financeiro_saldos_iniciais" enable row level security;
 alter table "public"."financial_accounts" enable row level security;

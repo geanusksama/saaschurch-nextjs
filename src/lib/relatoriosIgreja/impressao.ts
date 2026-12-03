@@ -33,7 +33,7 @@ function usuarioLogado(): string {
   } catch { return ''; }
 }
 
-export function imprimirRelatorio(o: { organizacao: string; rel: RelatorioDef; colunas: ColunaDef[]; linhas: Linha[]; agrupar: boolean; filtrosTexto?: string }) {
+export function imprimirRelatorio(o: { organizacao: string; rel: RelatorioDef; colunas: ColunaDef[]; linhas: Linha[]; agrupar: boolean; filtrosTexto?: string; orientacao?: 'portrait' | 'landscape' }) {
   const { rel, colunas } = o;
   const dir = (c: ColunaDef) => (c.tipo === 'numero' || c.tipo === 'moeda' || c.tipo === 'percentual' ? ' class="dir"' : '');
   const tabela = (ls: Linha[]) => `<table><thead><tr>${colunas.map((c) => `<th${dir(c)}>${esc(c.rotulo)}</th>`).join('')}</tr></thead><tbody>${
@@ -54,7 +54,7 @@ export function imprimirRelatorio(o: { organizacao: string; rel: RelatorioDef; c
   const quando = new Date().toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', ' às');
   const assinatura = `Impresso em ${quando}${usuarioLogado() ? ` por ${usuarioLogado()}` : ''}`.replace(/["\\]/g, '');
   const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(rel.titulo ?? rel.nome)}</title><style>
-    @page{size:A4 ${rel.orientacao ?? 'portrait'};margin:12mm 10mm 16mm;
+    @page{size:A4 ${o.orientacao ?? rel.orientacao ?? 'portrait'};margin:12mm 10mm 16mm;
       @bottom-left{content:"${assinatura}";font:9px Arial,sans-serif;color:#333}
       @bottom-right{content:"Página " counter(page) " de " counter(pages);font:9px Arial,sans-serif;color:#333}}
     *{box-sizing:border-box} body{font-family:Arial,Helvetica,sans-serif;color:#222;margin:0;font-size:10px}
@@ -62,7 +62,7 @@ export function imprimirRelatorio(o: { organizacao: string; rel: RelatorioDef; c
     h2{font-size:11px;margin:12px 0 4px;padding:3px 0;border-bottom:1px solid #999}
     table{width:100%;border-collapse:collapse} thead{display:table-header-group}
     th{text-align:left;font-size:9.5px;font-weight:700;padding:3px 6px;border-bottom:2px solid #bbb}
-    td{padding:2.5px 6px;vertical-align:top} tr{break-inside:avoid} tbody tr:nth-child(even){background:#f6f6f6}
+    td{padding:2.5px 6px;vertical-align:top;overflow-wrap:anywhere;word-break:break-word} th{overflow-wrap:anywhere} tr{break-inside:avoid} tbody tr:nth-child(even){background:#f6f6f6}
     .dir{text-align:right} .tot{display:flex;flex-direction:column;align-items:flex-end;margin:4px 0 8px;font-size:10px}
   </style></head><body>
     <p class="org">${esc(o.organizacao)}</p><p class="tit">${esc(rel.titulo ?? rel.nome)}</p>

@@ -28,6 +28,8 @@ const rotaItens = await import('../src/app/api/finance/extrato/itens/route.ts');
 const rotaAcao = await import('../src/app/api/finance/extrato/acao/route.ts');
 const rotaConfig = await import('../src/app/api/finance/config-impressao/route.ts');
 const rotaLayout = await import('../src/app/api/credential-models/[id]/layout/route.ts');
+const rotaConfigCaixa = await import('../src/app/api/finance/config-caixa/route.ts');
+const rotaCashStatus = await import('../src/app/api/finance/cash-status/update/route.ts');
 
 const KEEP = process.argv.includes('--keep');
 const SUFIXO = randomUUID().slice(0, 8);
@@ -63,6 +65,7 @@ async function limpar() {
     await prisma.$executeRawUnsafe(`delete from financeiro_fechamentos where church_id = any($1::uuid[])`, ids);
     await prisma.$executeRawUnsafe(`delete from financeiro_saldos_iniciais where church_id = any($1::uuid[])`, ids);
     await prisma.$executeRawUnsafe(`delete from church_cashbook_status where church_id = any($1::uuid[])`, ids);
+    await prisma.$executeRawUnsafe(`delete from financeiro_config_igreja where church_id = any($1::uuid[])`, ids);
     await prisma.$executeRawUnsafe(`delete from config_impressao where campo_id = $1::uuid`, criados.campoId);
     await prisma.livroCaixa.deleteMany({ where: { churchId: { in: ids } } });
     await prisma.banco.deleteMany({ where: { campoId: criados.campoId } });
@@ -103,8 +106,17 @@ async function main() {
   console.log('\n1. Saldo de implantação e saldo acumulado');
   let r = await chamar(rotaSaldosIniciais.POST, 'POST', '/finance/saldos-iniciais', { json: { churchId: cid, bancoId: banco.id, dataSaldo: '2026-10-31', valor: '100,00' } });
   ok('registra saldo de implantação 31/10 = 100', r.status === 200 || r.status === 201, JSON.stringify(r.corpo));
+
   await prisma.livroCaixa.create({ data: { churchId: cid, dataLancamento: new Date('2026-11-10T12:00:00Z'), valor: 50, tipo: 'RECEITA', favorecido: '[E2E] receita', bancoId: banco.id } });
   await prisma.livroCaixa.create({ data: { churchId: cid, dataLancamento: new Date('2026-11-12T12:00:00Z'), valor: 20, tipo: 'DESPESA', favorecido: '[E2E] despesa', bancoId: banco.id } });
+  // Padrão: a igreja começa o mês zerada (sem saldo anterior).
+  r = await chamar(rotaConfigCaixa.GET, 'GET', `/finance/config-caixa?churchId=${cid}`);
+  ok('padrão: não acumula saldo', r.status === 200 && r.corpo?.acumula === false, JSON.stringify(r.corpo));
+  r = await chamar(rotaSaldos.GET, 'GET', `/finance/saldos?churchId=${cid}&de=2026-11-01&ate=2026-11-30`);
+  ok('modo zerado: novembro começa em 0', r.status === 200 && Number(r.corpo?.saldoAnterior) === 0, JSON.stringify(r.corpo));
+  ok('modo zerado: novembro fecha em 30 (só o movimento: 50 − 20)', Number(r.corpo?.saldoFinal) === 30, String(r.corpo?.saldoFinal));
+  r = await chamar(rotaConfigCaixa.PUT, 'PUT', '/finance/config-caixa', { json: { churchId: cid, acumula: true } });
+  ok('liga o acúmulo de saldo da igreja', r.status === 200, JSON.stringify(r.corpo));
   r = await chamar(rotaSaldos.GET, 'GET', `/finance/saldos?churchId=${cid}&de=2026-11-01&ate=2026-11-30`);
   ok('novembro começa com o saldo de outubro (100)', r.status === 200 && Number(r.corpo?.saldoAnterior) === 100, JSON.stringify(r.corpo));
   ok('novembro fecha em 130 (100 + 50 − 20)', Number(r.corpo?.saldoFinal) === 130, String(r.corpo?.saldoFinal));
@@ -123,6 +135,24 @@ async function main() {
   ok('recusa saldo de implantação dentro de mês fechado', r.status >= 400 && r.status < 500, `${r.status} ${JSON.stringify(r.corpo)}`);
   r = await chamar(rotaFechamentos.POST, 'POST', '/finance/fechamentos', { json: { churchId: cid, ano: 2026, mes: 11, acao: 'estornar' } });
   ok('estorna novembro', r.status === 200, JSON.stringify(r.corpo));
+
+  console.log('\n2b. Fechar/Abrir pela Abertura e Fechamento de Caixa (tela única)');
+  r = await chamar(rotaCashStatus.POST, 'POST', '/finance/cash-status/update', { json: { year: 2026, months: [11], churchIds: [cid], action: 'close', notes: 'E2E' } });
+  ok('fecha novembro pela tela de caixa', r.status === 200, JSON.stringify(r.corpo));
+  const [fFech] = await prisma.$queryRawUnsafe(`select situacao, saldo_final::float as saldo from financeiro_fechamentos where church_id = $1::uuid and ano = 2026 and mes = 11`, cid);
+  ok('Fechar guardou o retrato do mês (FECHADO, 130)', fFech?.situacao === 'FECHADO' && Number(fFech?.saldo) === 130, JSON.stringify(fFech));
+  r = await chamar(rotaCashStatus.POST, 'POST', '/finance/cash-status/update', { json: { year: 2026, months: [11], churchIds: [cid], action: 'open' } });
+  ok('abre novembro pela tela de caixa', r.status === 200, JSON.stringify(r.corpo));
+  const [fEst] = await prisma.$queryRawUnsafe(`select situacao from financeiro_fechamentos where church_id = $1::uuid and ano = 2026 and mes = 11`, cid);
+  ok('Abrir estornou o retrato', fEst?.situacao === 'ESTORNADO', JSON.stringify(fEst));
+  // Abrir em massa segue a regra do estorno: não estorna outubro com novembro ainda fechado fora da seleção.
+  r = await chamar(rotaCashStatus.POST, 'POST', '/finance/cash-status/update', { json: { year: 2026, months: [10, 11], churchIds: [cid], action: 'close', notes: 'E2E' } });
+  ok('fecha outubro e novembro juntos', r.status === 200 && r.corpo?.retratos === 2, JSON.stringify(r.corpo));
+  r = await chamar(rotaCashStatus.POST, 'POST', '/finance/cash-status/update', { json: { year: 2026, months: [10], churchIds: [cid], action: 'open' } });
+  const sit = async (m) => (await prisma.$queryRawUnsafe(`select situacao from financeiro_fechamentos where church_id = $1::uuid and ano = 2026 and mes = $2::int`, cid, m))[0]?.situacao;
+  ok('abrir só outubro mantém o retrato (novembro ainda fechado)', r.status === 200 && r.corpo?.retratos === 0 && (await sit(10)) === 'FECHADO', JSON.stringify(r.corpo));
+  r = await chamar(rotaCashStatus.POST, 'POST', '/finance/cash-status/update', { json: { year: 2026, months: [10, 11], churchIds: [cid], action: 'open' } });
+  ok('abrir outubro e novembro juntos estorna os dois', r.corpo?.retratos === 2 && (await sit(10)) === 'ESTORNADO' && (await sit(11)) === 'ESTORNADO', JSON.stringify(r.corpo));
 
   console.log('\n3. Extrato bancário (OFX)');
   await prisma.livroCaixa.create({ data: { churchId: cid, dataLancamento: new Date('2026-12-01T12:00:00Z'), valor: 50, tipo: 'RECEITA', favorecido: '[E2E] oferta dez', bancoId: banco.id } });

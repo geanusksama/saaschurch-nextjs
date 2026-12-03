@@ -330,6 +330,18 @@ export const COMPONENTES_PERMISSAO: DefPermissao[] = [
     "arquivo": "src/app-ui/finance/Cashbook.tsx"
   },
   {
+    "chave": "cashbook.dizimos_faltando.exportar",
+    "rotulo": "Exportar Excel — Dízimos faltando",
+    "herda": "cashbook.view",
+    "arquivo": "src/app-ui/finance/Cashbook.tsx"
+  },
+  {
+    "chave": "cashbook.dizimos_faltando.imprimir",
+    "rotulo": "Imprimir — Dízimos faltando",
+    "herda": "cashbook.view",
+    "arquivo": "src/app-ui/finance/Cashbook.tsx"
+  },
+  {
     "chave": "cashbook.relatorio_modal.baixar",
     "rotulo": "Baixar — Relatorio Modal",
     "herda": "cashbook.view",
@@ -1426,6 +1438,12 @@ export const COMPONENTES_PERMISSAO: DefPermissao[] = [
     "rotulo": "Importar extrato — Extrato Bancário",
     "herda": "extrato_bancario.create",
     "arquivo": "src/app-ui/finance/ExtratoBancario.tsx"
+  },
+  {
+    "chave": "fechamento_caixa.config.saldo_anterior",
+    "rotulo": "Iniciar o mês sem saldo anterior — Abertura e Fechamento de Caixa",
+    "herda": "fechamento_caixa.edit",
+    "arquivo": "src/app-ui/finance/FechamentoCaixa.tsx"
   },
   {
     "chave": "fechamento_caixa.fechamento.estornar",
@@ -5000,7 +5018,8 @@ export const ACOES_GENERICAS_EM_USO: Record<string, string[]> = {
     "src/app-ui/finance/FechamentoCaixa.tsx"
   ],
   "fechamento_caixa.edit": [
-    "src/app-ui/finance/FechamentoCaixa.tsx"
+    "src/app-ui/finance/FechamentoCaixa.tsx",
+    "src/components/app-ui/FinanceCashFlow.tsx"
   ],
   "members.create": [
     "src/components/app-ui/AppUI.tsx"

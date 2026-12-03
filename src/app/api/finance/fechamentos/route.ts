@@ -3,7 +3,8 @@ import { randomUUID } from 'crypto';
 import { withAuth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { exigirPermissao } from '@/lib/permissoes/servidor';
-import { limitesDoMes, podeIgreja, resumoPeriodo, saldosPorConta } from '@/lib/financeiro/saldos';
+import { acumulaSaldo, limitesDoMes, podeIgreja, saldosPorConta, type SaldoConta } from '@/lib/financeiro/saldos';
+import { registrarFechamento } from '@/lib/financeiro/fechamento';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,8 +33,13 @@ export async function GET(req: NextRequest) {
 
     // Saldo no 1º dia de cada mês e no 1º dia do ano seguinte: 13 fotos.
     const inicios = Array.from({ length: 13 }, (_, i) => (i < 12 ? limitesDoMes(ano, i + 1).de : `${ano + 1}-01-01`));
-    const [saldos, movimentos, fechamentos, status, igreja] = await Promise.all([
-      Promise.all(inicios.map((d) => saldosPorConta(churchId, d))),
+    const acumula = await acumulaSaldo(churchId);
+    // Acumulando: saldo no início de cada mês (fotos encadeadas). Zerada: cada
+    // mês começa em 0 e termina no próprio movimento.
+    const [fotos, movimentos, fechamentos, status, igreja] = await Promise.all([
+      acumula
+        ? Promise.all(inicios.map((d) => saldosPorConta(churchId, d)))
+        : Promise.all(inicios.slice(1).map((d, i) => saldosPorConta(churchId, d, inicios[i]))),
       prisma.$queryRawUnsafe<Array<{ mes: number; receitas: unknown; despesas: unknown; qtd: bigint }>>(
         `select extract(month from data_lancamento)::int as mes,
                 coalesce(sum(case when tipo = 'RECEITA' then valor else 0 end), 0) as receitas,
@@ -52,13 +58,18 @@ export async function GET(req: NextRequest) {
 
     const hoje = hojeBrasilia();
     const permanente = Boolean(igreja[0]?.permanent);
-    const total = (i: number) => n2(saldos[i].reduce((s, c) => s + c.saldo, 0));
+    const soma = (cs: SaldoConta[]) => n2(cs.reduce((s, c) => s + c.saldo, 0));
+    const inicioMes = (i: number) => (acumula ? soma(fotos[i]) : 0);
+    const fimMes = (i: number) => (acumula ? soma(fotos[i + 1]) : soma(fotos[i]));
+    // Saldo por conta: fim do ano (acumulando) ou o mês corrente/dezembro (zerada).
+    const mesAtual = Number(hoje.slice(5, 7)) - 1;
+    const contasFinais = acumula ? fotos[12] : fotos[Number(hoje.slice(0, 4)) === ano ? mesAtual : 11];
     const meses = Array.from({ length: 12 }, (_, i) => {
       const mes = i + 1;
       const { de, ate } = limitesDoMes(ano, mes);
       const mv = movimentos.find((m) => m.mes === mes);
       const receitas = n2(mv?.receitas), despesas = n2(mv?.despesas);
-      const saldoAnterior = total(i), saldoFinal = total(i + 1);
+      const saldoAnterior = inicioMes(i), saldoFinal = fimMes(i);
       const f = fechamentos.find((x) => x.mes === mes);
       const st = status.find((x) => x.mes === mes);
       const passado = ate < hoje;
@@ -80,7 +91,7 @@ export async function GET(req: NextRequest) {
         } : null,
       };
     });
-    return NextResponse.json({ ano, permanente, contas: saldos[12], meses }, { headers: NO_STORE });
+    return NextResponse.json({ ano, permanente, acumula, contas: contasFinais, meses }, { headers: NO_STORE });
   });
 }
 
@@ -106,7 +117,7 @@ export async function POST(req: NextRequest) {
     }
     if (!(await podeIgreja(user, churchId))) return NextResponse.json({ error: 'Você não tem acesso a este caixa.' }, { status: 403 });
     const nome = user.fullName || user.email || 'Usuário';
-    const { de, ate } = limitesDoMes(ano, mes);
+    const { de } = limitesDoMes(ano, mes);
 
     const posteriores = await prisma.$queryRawUnsafe<Array<{ ano: number; mes: number }>>(
       `select ano, mes from financeiro_fechamentos where church_id = $1::uuid and situacao = 'FECHADO'
@@ -114,23 +125,7 @@ export async function POST(req: NextRequest) {
 
     if (acao === 'fechar') {
       if (de > hojeBrasilia()) return NextResponse.json({ error: 'Não dá para fechar um mês que ainda não começou.' }, { status: 400 });
-      const r = await resumoPeriodo(churchId, de, ate);
-      const contas = JSON.stringify(r.contas.map((c) => ({ bancoId: c.bancoId, conta: c.conta, saldo: c.saldo })));
-      await prisma.$transaction([
-        prisma.$executeRawUnsafe(
-          `insert into financeiro_fechamentos (church_id, ano, mes, saldo_anterior, receitas, despesas, saldo_final, saldos_contas, situacao, observacao, fechado_por, fechado_por_nome, fechado_em, estornado_por, estornado_por_nome, estornado_em)
-           values ($1::uuid, $2::int, $3::int, $4, $5, $6, $7, $8::jsonb, 'FECHADO', $9, $10::uuid, $11, now(), null, null, null)
-           on conflict (church_id, ano, mes) do update set saldo_anterior = excluded.saldo_anterior, receitas = excluded.receitas, despesas = excluded.despesas,
-             saldo_final = excluded.saldo_final, saldos_contas = excluded.saldos_contas, situacao = 'FECHADO', observacao = excluded.observacao,
-             fechado_por = excluded.fechado_por, fechado_por_nome = excluded.fechado_por_nome, fechado_em = now(),
-             estornado_por = null, estornado_por_nome = null, estornado_em = null, updated_at = now()`,
-          churchId, ano, mes, r.saldoAnterior, r.receitas, r.despesas, r.saldoFinal, contas, observacao, user.id, nome),
-        prisma.$executeRawUnsafe(
-          `insert into church_cashbook_status (id, church_id, reference_year, reference_month, status, allow_until, notes, updated_by, created_at, updated_at)
-           values ($1::uuid, $2::uuid, $3::int, $4::int, 'CLOSED', null, $5, $6::uuid, now(), now())
-           on conflict (church_id, reference_year, reference_month) do update set status = 'CLOSED', allow_until = null, notes = excluded.notes, updated_by = excluded.updated_by, updated_at = now()`,
-          randomUUID(), churchId, ano, mes, `Fechamento do mês por ${nome}`, user.id),
-      ]);
+      const r = await registrarFechamento(churchId, ano, mes, user.id, nome, observacao);
       return NextResponse.json({ ok: true, resumo: r, aviso: posteriores.length ? 'Há meses seguintes já fechados: confira se os saldos deles continuam batendo.' : null });
     }
 

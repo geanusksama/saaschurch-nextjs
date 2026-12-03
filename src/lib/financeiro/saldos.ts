@@ -31,10 +31,23 @@ export async function podeIgreja(user: AuthUser, churchId: string): Promise<bool
 }
 
 /**
- * Saldo de cada conta da igreja no início do dia `ate` (movimento com data < ate).
- * Uma consulta só, agrupada no banco.
+ * A igreja acumula o saldo dos meses anteriores? Escolha do Fechamento do
+ * Caixa (financeiro_config_igreja). Sem registro = NÃO acumula: cada mês
+ * começa zerado (padrão pedido pelo dono em 04/12/2026).
  */
-export async function saldosPorConta(churchId: string, ate: string): Promise<SaldoConta[]> {
+export async function acumulaSaldo(churchId: string): Promise<boolean> {
+  const r = await prisma.$queryRawUnsafe<Array<{ acumular_saldo: boolean }>>(
+    `select acumular_saldo from financeiro_config_igreja where church_id = $1::uuid`, churchId);
+  return r[0]?.acumular_saldo === true;
+}
+
+/**
+ * Saldo de cada conta da igreja no início do dia `ate` (movimento com data < ate).
+ * Uma consulta só, agrupada no banco. Com `desde`, conta só o movimento a
+ * partir dessa data, sem saldo de implantação (igreja que começa zerada).
+ */
+export async function saldosPorConta(churchId: string, ate: string, desde?: string): Promise<SaldoConta[]> {
+  if (desde) return movimentoPorConta(churchId, desde, ate);
   const linhas = await prisma.$queryRawUnsafe<Array<{ banco_id: string | null; conta: string | null; tipo_conta: string | null; saldo: unknown; imp_data: Date | null; imp_valor: unknown }>>(
     `with si as (
        select distinct on (coalesce(banco_id, '${ZERO}'::uuid)) coalesce(banco_id, '${ZERO}'::uuid) as k, data_saldo, valor
@@ -69,6 +82,18 @@ export async function saldosPorConta(churchId: string, ate: string): Promise<Sal
   }));
 }
 
+/** Movimento de cada conta em [desde, ate) — o "saldo" de quem começa o período zerado. */
+async function movimentoPorConta(churchId: string, desde: string, ate: string): Promise<SaldoConta[]> {
+  const linhas = await prisma.$queryRawUnsafe<Array<{ banco_id: string | null; conta: string | null; tipo_conta: string | null; saldo: unknown }>>(
+    `select lc.banco_id::text as banco_id, b.nome as conta, b.tipo_conta,
+            sum(case when lc.tipo = 'RECEITA' then lc.valor when lc.tipo = 'DESPESA' then -lc.valor else 0 end) as saldo
+       from livro_caixa lc left join bancos b on b.id = lc.banco_id
+      where lc.church_id = $1::uuid and lc.deleted_at is null and lc.data_lancamento >= $2::date and lc.data_lancamento < $3::date
+      group by lc.banco_id, b.nome, b.tipo_conta
+      order by b.nome nulls last`, churchId, desde, ate);
+  return linhas.map((l) => ({ bancoId: l.banco_id, conta: l.conta || 'Sem conta', tipoConta: l.tipo_conta, saldo: n2(l.saldo), implantacao: null }));
+}
+
 /** Entradas e saídas da igreja no intervalo [de, ate] (datas inclusivas). */
 export async function movimentoPeriodo(churchId: string, de: string, ate: string) {
   const [r] = await prisma.$queryRawUnsafe<Array<{ receitas: unknown; despesas: unknown }>>(
@@ -89,13 +114,20 @@ export async function resumoPeriodo(churchId: string, de: string, ate: string) {
   const dia = new Date(`${ate}T12:00:00Z`);
   dia.setUTCDate(dia.getUTCDate() + 1);
   const depois = dia.toISOString().slice(0, 10);
-  const [anteriores, finais, mov] = await Promise.all([saldosPorConta(churchId, de), saldosPorConta(churchId, depois), movimentoPeriodo(churchId, de, ate)]);
+  const acumula = await acumulaSaldo(churchId);
+  // Igreja que começa zerada: nada vem de antes do período.
+  const [anteriores, finais, mov] = await Promise.all([
+    acumula ? saldosPorConta(churchId, de) : Promise.resolve([] as SaldoConta[]),
+    saldosPorConta(churchId, depois, acumula ? undefined : de),
+    movimentoPeriodo(churchId, de, ate),
+  ]);
   const saldoAnterior = soma(anteriores);
   const saldoFinal = soma(finais);
   // Implantação registrada DENTRO do período troca o histórico pelo valor
   // informado: a diferença aparece separada, para a conta fechar na tela.
   const ajusteImplantacao = n2(saldoFinal - (saldoAnterior + mov.receitas - mov.despesas));
   return {
+    acumula,
     saldoAnterior,
     receitas: mov.receitas,
     despesas: mov.despesas,

@@ -325,13 +325,24 @@ export function Credentials() {
 
   const [exportingExcel, setExportingExcel] = useState(false);
   const [imprimindoCartoes, setImprimindoCartoes] = useState(false);
+  // Escolha da "impressora" (perfil de Secretaria → Config. de Impressão) antes de imprimir.
+  const [escolhaPerfil, setEscolhaPerfil] = useState<{ perfis: ConfigImpressao[]; escolhido: string } | null>(null);
+
+  async function abrirEscolhaPerfil() {
+    if (visibleRows.length === 0) { showToast(false, 'Nenhuma credencial na lista para imprimir.'); return; }
+    const r = await authFetch(`${apiBase}/finance/config-impressao?tipo=CARTEIRINHA`).catch(() => null);
+    const perfis: ConfigImpressao[] = r?.ok ? ((await r.json()).perfis || []).filter((p: ConfigImpressao) => p.ativo) : [];
+    setEscolhaPerfil({ perfis, escolhido: '' });
+  }
 
   /**
    * Imprime as carteirinhas das credenciais que estão na lista (mesmos
    * filtros): arte do modelo, dados do membro no layout do modelo e a grade
-   * do perfil CARTEIRINHA (Financeiro → Config. de Impressão).
+   * do perfil CARTEIRINHA (Secretaria → Config. de Impressão).
    */
-  async function imprimirCarteirinhas() {
+  /** perfilId vazio = o perfil ligado a cada modelo (ou o padrão do campo). */
+  async function imprimirCarteirinhas(perfilId = '') {
+    setEscolhaPerfil(null);
     if (visibleRows.length === 0) { showToast(false, 'Nenhuma credencial na lista para imprimir.'); return; }
     // Janela aberta antes dos awaits: depois deles o navegador bloqueia como pop-up.
     const janela = window.open('', '_blank', 'width=1000,height=800');
@@ -359,7 +370,7 @@ export function Credentials() {
         if (!visiveis.has(String(r.id))) continue;
         const modelo = porNome.get(r.modelo || '') || porNome.get(r.tipo || '');
         if (!modelo) { semModelo.push(r.nome || String(r.id)); continue; }
-        const perfil = escolherPerfil(perfis, 'CARTEIRINHA', modelo.config_impressao_id);
+        const perfil = escolherPerfil(perfis, 'CARTEIRINHA', perfilId || modelo.config_impressao_id);
         const chave = perfil.id || 'padrao';
         if (!grupos.has(chave)) grupos.set(chave, { perfil, itens: [] });
         grupos.get(chave)!.itens.push({ dados: r, modelo });
@@ -543,7 +554,7 @@ export function Credentials() {
             </button>
           </Permissao>
           <Permissao chave="credentials.credentials.imprimir_carteirinhas" rotulo="Imprimir carteirinhas — Credentials" herda="credentials.view">
-            <button onClick={imprimirCarteirinhas} disabled={imprimindoCartoes} title="Imprimir as carteirinhas da lista (layout do modelo e perfil de impressão)"
+            <button onClick={() => void abrirEscolhaPerfil()} disabled={imprimindoCartoes} title="Imprimir as carteirinhas da lista (layout do modelo e perfil de impressão)"
               className="flex h-10 items-center gap-2 whitespace-nowrap rounded-[10px] border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 md:px-3.5 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 disabled:opacity-60 disabled:cursor-not-allowed">
               {imprimindoCartoes ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-4 w-4" strokeWidth={2} />}
               <span className="hidden md:inline">Carteirinhas</span>
@@ -868,6 +879,33 @@ export function Credentials() {
                 }} className="flex items-center gap-2 bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-60">
                   {deleteLoading ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
                   {deleteLoading ? 'Excluindo...' : 'Excluir'}
+                </button>
+              </Permissao>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {escolhaPerfil && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setEscolhaPerfil(null)}>
+          <div className="w-full max-w-md rounded-[22px] bg-white p-5 shadow-[0_30px_70px_-20px_rgba(15,23,42,.45)] dark:bg-slate-900" onClick={(e) => e.stopPropagation()}>
+            <h3 className="text-base font-bold text-slate-900 dark:text-white">Imprimir carteirinhas</h3>
+            <p className="mt-1 text-sm text-slate-500">{visibleRows.length} credencial(is) da lista. Escolha a impressora / perfil de impressão.</p>
+            <div className="mt-4 flex max-h-72 flex-col gap-1.5 overflow-y-auto">
+              {[{ id: '', nome: 'Perfil de cada modelo (ou o padrão)', detalhe: 'O que está ligado ao modelo em Modelos de Credencial' },
+                ...escolhaPerfil.perfis.map((p) => ({ id: p.id || '', nome: `${p.nome}${p.padrao ? ' (padrão)' : ''}`, detalhe: `${p.papel} · ${p.colunas}×${p.linhas} por folha · ${p.frenteVerso === 'MESMA_FOLHA' ? 'frente e verso lado a lado' : p.frenteVerso === 'FOLHAS_SEPARADAS' ? 'verso em outra folha' : 'só frente'}` }))].map((o) => (
+                <label key={o.id || 'modelo'} className={`flex cursor-pointer items-start gap-3 rounded-xl border px-3 py-2.5 ${escolhaPerfil.escolhido === o.id ? 'border-slate-900 bg-slate-50 dark:border-white dark:bg-slate-800' : 'border-slate-200 dark:border-slate-700'}`}>
+                  <input type="radio" name="perfil-cartao" checked={escolhaPerfil.escolhido === o.id} onChange={() => setEscolhaPerfil({ ...escolhaPerfil, escolhido: o.id })} className="mt-1" />
+                  <span><span className="block text-sm font-semibold text-slate-800 dark:text-slate-100">{o.nome}</span><span className="block text-xs text-slate-500">{o.detalhe}</span></span>
+                </label>
+              ))}
+              {escolhaPerfil.perfis.length === 0 && <p className="text-xs text-amber-600">Nenhum perfil cadastrado: sai no padrão do sistema (A4, 2×5). Cadastre em Secretaria → Config. de Impressão.</p>}
+            </div>
+            <div className="mt-5 flex justify-end gap-2">
+              <button onClick={() => setEscolhaPerfil(null)} className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold dark:border-slate-600">Cancelar</button>
+              <Permissao chave="credentials.credentials.imprimir_carteirinhas" rotulo="Imprimir carteirinhas — Credentials" herda="credentials.view">
+                <button onClick={() => void imprimirCarteirinhas(escolhaPerfil.escolhido)} className="flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white dark:bg-white dark:text-slate-900">
+                  <Printer className="h-4 w-4" /> Imprimir
                 </button>
               </Permissao>
             </div>

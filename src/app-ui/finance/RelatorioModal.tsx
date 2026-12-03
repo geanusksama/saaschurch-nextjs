@@ -85,7 +85,18 @@ export type RelatorioProps = {
   dataFim: string;
   onClose: () => void;
   autoShare?: boolean;
+  /** Saldo do caixa da igreja (Fechamento do Caixa). Opcional no relatório: aparece no cabeçalho quando marcado. */
+  saldo?: { anterior: number; acumulado: number; acumula: boolean } | null;
 };
+
+/** Bloco do cabeçalho com o saldo anterior e o acumulado (HTML de impressão). */
+function saldoHtml(saldo: RelatorioProps['saldo']): string {
+  if (!saldo) return '';
+  const cor = (v: number) => (v < 0 ? 'color:#c00' : 'color:#0f172a');
+  return `<div style="margin-top:4px;"><span class="tlbl">Saldo anterior</span> <b style="${cor(saldo.anterior)}">R$ ${fmt(saldo.anterior)}</b>
+    &nbsp;·&nbsp; <span class="tlbl">Saldo acumulado</span> <b style="${cor(saldo.acumulado)}">R$ ${fmt(saldo.acumulado)}</b>
+    ${saldo.acumula ? '' : '<div style="font-size:8px;color:#666;">Igreja começa cada mês zerada (sem saldo anterior)</div>'}</div>`;
+}
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
 function fmt(v: number) {
@@ -192,6 +203,7 @@ function generateHtml(
   sortDir: SortDir,
   leaderName: string | null,
   signatures: Signatures,
+  saldo: RelatorioProps['saldo'] = null,
 ): string {
   const groups = groupByPlano(rows);
   const totalReceita = rows.filter(r => r.tipo === 'RECEITA').reduce((s, r) => s + Number(r.valor), 0);
@@ -300,6 +312,7 @@ function generateHtml(
     <div style="text-align:right;">
       <div class="tlbl">Período de</div>
       <div style="font-size:12px;font-weight:600;">${fmtDate(dataInicio)} a ${fmtDate(dataFim)}</div>
+      ${saldoHtml(saldo)}
     </div>
   </div>
   <div class="totals">
@@ -555,8 +568,11 @@ function AssinaturasModal({ initial, canSignSede, canRemove, leaderName, loggedN
 }
 
 // ─── Main Component ───────────────────────────────────────────────────────────
-export function RelatorioModal({ rows, churchName, churchId, leaderName: leaderNameProp, dataInicio, dataFim, onClose, autoShare }: RelatorioProps) {
+export function RelatorioModal({ rows, churchName, churchId, leaderName: leaderNameProp, dataInicio, dataFim, onClose, autoShare, saldo }: RelatorioProps) {
   const [cols, setCols]               = useState<ColKey[]>(DEFAULT_COLS);
+  // Opcional como as colunas: marcado mostra saldo anterior/acumulado no cabeçalho.
+  const [mostrarSaldo, setMostrarSaldo] = useState(true);
+  const saldoVisivel = saldo && mostrarSaldo ? saldo : null;
   const [orientation, setOrientation] = useState<Orientation>('portrait');
   const [showColPicker, setShowColPicker] = useState(false);
   const [sortCol, setSortCol]         = useState<ColKey | null>(null);
@@ -698,7 +714,7 @@ export function RelatorioModal({ rows, churchName, churchId, leaderName: leaderN
   }
 
   function handlePrint() {
-    const html = generateHtml(rows, cols, orientation, churchName, dataInicio, dataFim, sortCol, sortDir, leaderName, signatures);
+    const html = generateHtml(rows, cols, orientation, churchName, dataInicio, dataFim, sortCol, sortDir, leaderName, signatures, saldoVisivel);
     const iframe = document.createElement('iframe');
     iframe.style.cssText = 'position:fixed;top:-9999px;left:-9999px;width:1px;height:1px;border:none;';
     document.body.appendChild(iframe);
@@ -780,6 +796,10 @@ export function RelatorioModal({ rows, churchName, churchId, leaderName: leaderN
       const igrejaTxt = `Igreja: ${churchName || 'Todas'}  —  Dirigente: ${leaderName || 'não atualizado no sistema'}`;
       doc.text(igrejaTxt, startX, y);
       doc.text(`Período: ${fmtDt(dataInicio)} a ${fmtDt(dataFim)}`, pageWidth - margin, y, { align: 'right' });
+      if (saldoVisivel) {
+        y += 4;
+        doc.text(`Saldo anterior: R$ ${fmtNum(saldoVisivel.anterior)}  —  Saldo acumulado: R$ ${fmtNum(saldoVisivel.acumulado)}`, pageWidth - margin, y, { align: 'right' });
+      }
       
       y += 3;
       doc.setDrawColor(200, 200, 200);
@@ -1036,6 +1056,12 @@ export function RelatorioModal({ rows, churchName, churchId, leaderName: leaderN
                 {showColPicker && (
                   <div className="absolute right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-2xl p-3 z-20 min-w-[220px]">
                     <p className="text-[10px] font-bold text-slate-400 uppercase mb-2">Selecionar e ordenar colunas</p>
+                    {saldo && (
+                      <label className="mb-1 flex items-center gap-2 rounded border-b border-slate-100 px-1 py-1.5 pb-2 hover:bg-slate-50">
+                        <input type="checkbox" checked={mostrarSaldo} onChange={() => setMostrarSaldo(v => !v)} className="rounded border-slate-300 accent-indigo-600" />
+                        <span className="flex-1 text-sm text-slate-700">Saldo anterior / acumulado (cabeçalho)</span>
+                      </label>
+                    )}
                     {ALL_COLS.map(col => {
                       const active = cols.includes(col);
                       const idx = cols.indexOf(col);
@@ -1190,6 +1216,13 @@ export function RelatorioModal({ rows, churchName, churchId, leaderName: leaderN
               <div className="text-right">
                 <p className="text-[10px] font-bold text-slate-400 uppercase">Período de</p>
                 <p className="text-sm font-semibold">{fmtDate(dataInicio)} a {fmtDate(dataFim)}</p>
+                {saldoVisivel && (
+                  <p className="mt-1 text-xs text-slate-500">
+                    Saldo anterior <b className={saldoVisivel.anterior < 0 ? 'text-red-600' : 'text-slate-900'}>R$ {fmt(saldoVisivel.anterior)}</b>
+                    {' · '}Saldo acumulado <b className={saldoVisivel.acumulado < 0 ? 'text-red-600' : 'text-slate-900'}>R$ {fmt(saldoVisivel.acumulado)}</b>
+                    {!saldoVisivel.acumula && <span className="block text-[10px]">Igreja começa cada mês zerada (sem saldo anterior)</span>}
+                  </p>
+                )}
               </div>
             </div>
 

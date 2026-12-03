@@ -51,6 +51,14 @@ export const CAMPOS_CARTEIRINHA: Array<{ campo: string; rotulo: string }> = [
 
 export const ROTULO_CAMPO = Object.fromEntries(CAMPOS_CARTEIRINHA.map((c) => [c.campo, c.rotulo])) as Record<string, string>;
 
+/** Dados fictícios da aba Prévia do layout: mostram o cartão como sai, sem expor membro de verdade. */
+export const EXEMPLO_CARTEIRINHA: Record<string, string> = {
+  nome: 'JOÃO DA SILVA EXEMPLO', rol: '12345', titulo: 'PASTOR', igreja: '01-002-042 - JD EXEMPLO', regional: 'Regional 02',
+  campo_nome: 'Campo de Exemplo', numero: '000123', emissao: '03/12/2026', validade: '03/12/2028', cpf: '123.456.789-00',
+  rg: '12.345.678-9', nascimento: '15/04/1980', batismo: '20/06/1998', membro_desde: '10/01/1999', estado_civil: 'Casado(a)',
+  naturalidade: 'Campinas - SP', pai: 'José da Silva Exemplo', mae: 'Maria da Silva Exemplo', conjuge: 'Ana Souza Exemplo',
+};
+
 export function novoCampo(campo: string, y = 10): CampoLayout {
   if (campo === 'foto') return { campo, x: 4, y: 12, largura: 20, altura: 26, fontePt: 8, negrito: false, cor: '#000000', alinhamento: 'left', maiusculas: false };
   return { campo, x: 28, y, largura: 54, fontePt: 8, negrito: campo === 'nome', cor: '#000000', alinhamento: 'left', maiusculas: campo === 'nome' };
@@ -140,7 +148,7 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const urlSegura = (u?: string | null) => (u && /^(https?:\/\/|data:image\/)/i.test(u) ? u.replace(/["'()\\\s]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`) : '');
 
 /** HTML de um cartão (frente ou verso). Usado na impressão e na prévia do layout. */
-export function htmlCartao(arte: string | null | undefined, layout: CampoLayout[], dados: DadosCarteirinha | null, largura: number, altura: number, bordaCorte: boolean): string {
+export function htmlCartao(arte: string | null | undefined, layout: CampoLayout[], dados: DadosCarteirinha | null, largura: number, altura: number, bordaCorte: boolean, exemplo?: Record<string, string>): string {
   const fundo = urlSegura(arte);
   const campos = layout.map((c) => {
     if (c.campo === 'foto') {
@@ -150,7 +158,7 @@ export function htmlCartao(arte: string | null | undefined, layout: CampoLayout[
         ? `<img class="cf" style="${estilo}object-fit:cover;" src="${foto}" alt="">`
         : `<div class="cf" style="${estilo}border:0.2mm dashed #94a3b8;font-size:6pt;color:#64748b;display:flex;align-items:center;justify-content:center;">FOTO</div>`;
     }
-    const texto = dados ? valorCampo(dados, c.campo) : `[${ROTULO_CAMPO[c.campo]}]`;
+    const texto = dados ? valorCampo(dados, c.campo) : exemplo?.[c.campo] ?? `[${ROTULO_CAMPO[c.campo]}]`;
     return `<div class="ct" style="left:${c.x}mm;top:${c.y}mm;width:${c.largura}mm;font-size:${c.fontePt}pt;font-weight:${c.negrito ? 700 : 400};color:${c.cor};text-align:${c.alinhamento};${c.maiusculas ? 'text-transform:uppercase;' : ''}">${esc(texto)}</div>`;
   }).join('');
   return `<div class="cartao${bordaCorte ? ' corte' : ''}" style="width:${largura}mm;height:${altura}mm;${fundo ? `background-image:url('${fundo}');` : ''}">${campos}</div>`;
@@ -255,5 +263,20 @@ export function htmlImpressaoCarteirinhas(itens: Array<{ dados: DadosCarteirinha
 </style></head><body>
 <div class="barra"><button onclick="window.print()">Imprimir</button><button onclick="window.close()">Fechar</button></div>
 ${todas}
+<script>
+  // Imprime sozinha quando as artes e fotos carregarem e fecha a janela ao
+  // terminar (ou cancelar) a impressão — não fica página aberta para trás.
+  window.onafterprint = function () { window.close(); };
+  window.onload = function () {
+    var imgs = Array.prototype.slice.call(document.images);
+    // A arte é background-image (não entra em document.images): carrega cada uma à parte antes de imprimir.
+    Array.prototype.slice.call(document.querySelectorAll('.cartao')).forEach(function (el) {
+      var m = /url\\(["']?([^"')]+)["']?\\)/.exec(el.style.backgroundImage || '');
+      if (m) { var im = new Image(); im.src = m[1]; imgs.push(im); }
+    });
+    Promise.all(imgs.map(function (i) { return i.complete ? 0 : new Promise(function (r) { i.onload = i.onerror = r; }); }))
+      .then(function () { setTimeout(function () { window.print(); }, 300); });
+  };
+</script>
 </body></html>`;
 }

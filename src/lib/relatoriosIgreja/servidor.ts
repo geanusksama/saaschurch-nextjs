@@ -1,7 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { LIMITE_LINHAS, type Linha, type Modulo, type Resultado } from './tipos';
 import { grupoDe } from './catalogo';
-import { consultar, Sql, uuid, type Executor, type Filtros } from './base';
+import { consultar, IGREJA_TXT, igrejaTxt, lista, Sql, uuids, type Executor, type Filtros } from './base';
 import { EXECUTORES_PESSOAS } from './servidorPessoas';
 import { EXECUTORES_SECRETARIA2, funcoesAtivas } from './servidorSecretaria2';
 import { EXECUTORES_TESOURARIA } from './servidorTesouraria';
@@ -41,9 +41,9 @@ async function igrejas(relId: string, campoId: string, f: Filtros): Promise<Linh
   if (f.situacao === 'ativa') onde.push(`coalesce(c.status,'active') = 'active'`);
   if (f.situacao === 'inativa') onde.push(`coalesce(c.status,'active') <> 'active'`);
   if (f.nome?.trim()) onde.push(`c.name ilike ${s.p(f.nome_modo === 'contem' ? `%${f.nome.trim()}%` : `${f.nome.trim()}%`)}`);
-  if (f.zona?.trim()) onde.push(`c.zone = ${s.p(f.zona.trim())}`);
-  if (uuid(f.regional)) onde.push(`c.regional_id = ${s.p(f.regional)}::uuid`);
-  if (uuid(f.sede)) onde.push(`coalesce(c.host_church_id, c.id) = ${s.p(f.sede)}::uuid`);
+  if (lista(f.zona)) onde.push(`c.zone = any(${s.p(lista(f.zona))}::text[])`);
+  if (uuids(f.regional)) onde.push(`c.regional_id = any(${s.p(uuids(f.regional))}::uuid[])`);
+  if (uuids(f.sede)) onde.push(`coalesce(c.host_church_id, c.id) = any(${s.p(uuids(f.sede))}::uuid[])`);
   if (f.hierarquia === 'sede') onde.push('(c.is_host or exists (select 1 from churches x where x.host_church_id = c.id and x.deleted_at is null))');
   if (f.hierarquia === 'congregacao') onde.push('not (c.is_host or exists (select 1 from churches x where x.host_church_id = c.id and x.deleted_at is null))');
   if (f.funcao?.trim()) onde.push(`c.current_leader_role ilike ${s.p(`%${f.funcao.trim()}%`)}`);
@@ -56,9 +56,9 @@ async function igrejas(relId: string, campoId: string, f: Filtros): Promise<Linh
       select c.code as codigo, c.name as igreja, coalesce(nullif(c.legal_name,''), c.name) as "razaoSocial", c.cnpj,
         case when c.is_host or exists (select 1 from churches x where x.host_church_id = c.id and x.deleted_at is null) then 'Sede' else 'Congregação' end as hierarquia,
         case when c.is_host or exists (select 1 from churches x where x.host_church_id = c.id and x.deleted_at is null) then 0 else 1 end as hierarquia_ord,
-        coalesce(h.code || ' - ' || h.name, c.code || ' - ' || c.name) as sede,
+        coalesce(${igrejaTxt('h')}, ${igrejaTxt('c')}) as sede,
         coalesce(rg.name, '') as regional,
-        c.code || ' - ' || c.name as "igrejaCompleta",
+        ${igrejaTxt('c')} as "igrejaCompleta",
         concat_ws(', ', nullif(c.address_street,''), nullif(c.address_number,'')) as logradouro,
         concat_ws(' - ', nullif(concat_ws(', ', nullif(c.address_street,''), nullif(c.address_number,'')),''), nullif(c.address_neighborhood,''),
           nullif(concat_ws('-', nullif(c.address_city,''), nullif(c.address_state,'')),''))
@@ -113,7 +113,7 @@ export async function opcoesFiltros(campoId: string, modulo: Modulo) {
   const [regionais, igrejasL, zonas, titulos, funcoesL, servicos] = await Promise.all([
     prisma.$queryRawUnsafe<Array<{ valor: string; rotulo: string }>>(`select id::text as valor, name as rotulo from regionais where campo_id = $1::uuid and deleted_at is null order by code, name`, campoId),
     prisma.$queryRawUnsafe<Array<{ valor: string; rotulo: string; sede: boolean }>>(
-      `select c.id::text as valor, c.code || ' - ' || c.name as rotulo,
+      `select c.id::text as valor, ${IGREJA_TXT} as rotulo,
               (c.is_host or exists (select 1 from churches x where x.host_church_id = c.id and x.deleted_at is null)) as sede
          from churches c join regionais r on r.id = c.regional_id
         where r.campo_id = $1::uuid and c.deleted_at is null order by c.code`, campoId),

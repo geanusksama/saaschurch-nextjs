@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-03T03:48:07.745Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-03T12:22:38.250Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline ab03949a32cf5d2e
+-- Baseline 1cfa4027bf46ec50
 
 -- Indexes (exceto os criados por constraints)
 CREATE INDEX IF NOT EXISTS app_events_campo_id_status_idx ON public.app_events USING btree (campo_id, status);

@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-03T03:48:07.743Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-03T12:22:38.247Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline ab03949a32cf5d2e
+-- Baseline 1cfa4027bf46ec50
 
 -- NOT NULL das colunas sem default.
 -- Falha esperada quando a tabela ja tem linhas com valor nulo:
@@ -643,6 +643,7 @@ alter table "public"."feed_posts" alter column "content" set not null;
 alter table "public"."feed_stories" alter column "campo_id" set not null;
 alter table "public"."feed_stories" alter column "title" set not null;
 alter table "public"."feed_stories" alter column "media_url" set not null;
+alter table "public"."financeiro_config_igreja" alter column "church_id" set not null;
 alter table "public"."financeiro_fechamentos" alter column "church_id" set not null;
 alter table "public"."financeiro_fechamentos" alter column "ano" set not null;
 alter table "public"."financeiro_fechamentos" alter column "mes" set not null;

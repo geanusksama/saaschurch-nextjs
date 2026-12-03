@@ -3566,8 +3566,10 @@ export function Reports() {
   const defaultRegionalIds: string[] = storedUser.regionalId ? [storedUser.regionalId] : [];
   const defaultChurchIds: string[] = storedUser.churchId ? [storedUser.churchId] : [];
 
-  // Voltando de uma ficha com um relatório de Secretaria aberto (grupo na URL), reabre a aba dele.
-  const [activeTab, setActiveTab] = useState<ReportsTabKey>(() => (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('grupo') ? 'relatorios_secretaria' : 'reports'));
+  // Relatórios de Secretaria é a primeira aba e a que abre (pedido do dono, 03/12/2026).
+  // Quem não tem a aba liberada cai em "Relatórios".
+  const [abaEscolhida, setActiveTab] = useState<ReportsTabKey>('relatorios_secretaria');
+  const activeTab: ReportsTabKey = abaEscolhida === 'relatorios_secretaria' && !pode('reports.relatorios_secretaria.aba') ? 'reports' : abaEscolhida;
   // Ao sair da aba de Secretaria, o grupo/relatório sai da URL (senão a tela reabriria nela).
   const trocarAba = (aba: ReportsTabKey) => {
     if (aba !== 'relatorios_secretaria' && typeof window !== 'undefined' && window.location.search) window.history.replaceState(window.history.state, '', window.location.pathname);
@@ -8148,12 +8150,6 @@ export function Reports() {
       <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-900/50">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-2">
-            <ReportsTabButton
-              active={activeTab === 'reports'}
-              icon={<Printer className="h-4 w-4" />}
-              label="Relatórios"
-              onClick={() => trocarAba('reports')}
-            />
             <Permissao chave="reports.relatorios_secretaria.aba" rotulo="Aba Relatórios de Secretaria" herda="reports.view">
               <ReportsTabButton
                 active={activeTab === 'relatorios_secretaria'}
@@ -8162,6 +8158,12 @@ export function Reports() {
                 onClick={() => setActiveTab('relatorios_secretaria')}
               />
             </Permissao>
+            <ReportsTabButton
+              active={activeTab === 'reports'}
+              icon={<Printer className="h-4 w-4" />}
+              label="Relatórios"
+              onClick={() => trocarAba('reports')}
+            />
             <Permissao chave="reports.dashboards.aba" rotulo="Aba Dashboards" herda="reports.view">
               <ReportsTabButton
                 active={activeTab === 'dashboards'}

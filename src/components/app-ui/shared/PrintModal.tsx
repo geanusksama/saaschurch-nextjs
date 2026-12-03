@@ -35,16 +35,18 @@ interface PrintModalProps {
   groupOptions?: GroupOption[];
   /** Orientação já marcada ao abrir. Padrão: retrato. */
   defaultOrientation?: PrintOrientation;
+  /** Agrupamento já marcado ao abrir (um `value` de `groupOptions`). Padrão: sem agrupamento. */
+  defaultGroupBy?: string;
 }
 
-export function PrintModal({ open, onClose, onPrint, sortOptions, columnOptions, defaultSort, showGroupBy, groupOptions, defaultOrientation }: PrintModalProps) {
+export function PrintModal({ open, onClose, onPrint, sortOptions, columnOptions, defaultSort, showGroupBy, groupOptions, defaultOrientation, defaultGroupBy }: PrintModalProps) {
   const [orientation, setOrientation] = useState<PrintOrientation>(defaultOrientation ?? 'portrait');
   const [sortBy, setSortBy] = useState(defaultSort || sortOptions[0]?.value || '');
   const [selectedCols, setSelectedCols] = useState<Set<string>>(
     () => new Set(columnOptions.filter((c) => c.defaultChecked !== false).map((c) => c.value))
   );
   const [groupByChurch, setGroupByChurch] = useState(false);
-  const [groupBy, setGroupBy] = useState('');
+  const [groupBy, setGroupBy] = useState(defaultGroupBy ?? '');
 
   if (!open) return null;
 

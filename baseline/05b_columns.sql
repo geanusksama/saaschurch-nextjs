@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-03T03:48:07.740Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-03T12:22:38.244Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline ab03949a32cf5d2e
+-- Baseline 1cfa4027bf46ec50
 
 -- Colunas: acrescenta o que faltar em tabelas ja existentes
 
@@ -2639,6 +2639,11 @@ alter table "public"."field" add column if not exists "president" character vary
 alter table "public"."field" add column if not exists "headquarters_name" character varying(255);
 alter table "public"."field" add column if not exists "password" character varying(255) default ''::character varying;
 alter table "public"."field" add column if not exists "id" uuid default gen_random_uuid() not null;
+alter table "public"."financeiro_config_igreja" add column if not exists "church_id" uuid;
+alter table "public"."financeiro_config_igreja" add column if not exists "acumular_saldo" boolean default false not null;
+alter table "public"."financeiro_config_igreja" add column if not exists "updated_by" uuid;
+alter table "public"."financeiro_config_igreja" add column if not exists "updated_by_nome" character varying(255);
+alter table "public"."financeiro_config_igreja" add column if not exists "updated_at" timestamp(6) with time zone default now() not null;
 alter table "public"."financeiro_fechamentos" add column if not exists "id" uuid default gen_random_uuid() not null;
 alter table "public"."financeiro_fechamentos" add column if not exists "church_id" uuid;
 alter table "public"."financeiro_fechamentos" add column if not exists "ano" integer;

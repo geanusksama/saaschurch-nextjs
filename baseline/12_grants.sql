@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-03T03:48:07.747Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-03T12:22:38.251Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline ab03949a32cf5d2e
+-- Baseline 1cfa4027bf46ec50
 
 -- Grants para os roles do Supabase
 grant usage on schema "public" to "anon";
@@ -602,6 +602,9 @@ grant delete, insert, references, select, trigger, truncate, update on table "pu
 grant delete, insert, references, select, trigger, truncate, update on table "public"."field" to "anon";
 grant delete, insert, references, select, trigger, truncate, update on table "public"."field" to "authenticated";
 grant delete, insert, references, select, trigger, truncate, update on table "public"."field" to "service_role";
+grant delete, insert, references, select, trigger, truncate, update on table "public"."financeiro_config_igreja" to "anon";
+grant delete, insert, references, select, trigger, truncate, update on table "public"."financeiro_config_igreja" to "authenticated";
+grant delete, insert, references, select, trigger, truncate, update on table "public"."financeiro_config_igreja" to "service_role";
 grant delete, insert, references, select, trigger, truncate, update on table "public"."financeiro_fechamentos" to "anon";
 grant delete, insert, references, select, trigger, truncate, update on table "public"."financeiro_fechamentos" to "authenticated";
 grant delete, insert, references, select, trigger, truncate, update on table "public"."financeiro_fechamentos" to "service_role";

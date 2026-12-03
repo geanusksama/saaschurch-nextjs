@@ -23,11 +23,17 @@ const PERM = 'config_impressao';
 
 const novoPerfil = (tipo: TipoImpressao): Config => ({ tipo, nome: '', ...PADRAO_POR_TIPO[tipo] });
 
-export default function ConfigImpressao() {
+/** Finanças: só o recibo. Secretaria: carteirinha, etiquetas e relatórios (pedido do dono, 04/12/2026). */
+const TIPOS_FINANCAS: readonly TipoImpressao[] = ['RECIBO'];
+const TIPOS_SECRETARIA: readonly TipoImpressao[] = ['CARTEIRINHA', 'ETIQUETA', 'RELATORIO'];
+export function ConfigImpressaoFinancas() { return <ConfigImpressao tipos={TIPOS_FINANCAS} />; }
+export function ConfigImpressaoSecretaria() { return <ConfigImpressao tipos={TIPOS_SECRETARIA} />; }
+
+export default function ConfigImpressao({ tipos = TIPOS_IMPRESSAO }: { tipos?: readonly TipoImpressao[] }) {
   const { canView } = usePermissions(usuarioSalvo().profileType || 'church');
   const [perfis, setPerfis] = useState<Config[]>([]);
-  const [tipo, setTipo] = useState<TipoImpressao>('CARTEIRINHA');
-  const [edit, setEdit] = useState<Config>(novoPerfil('CARTEIRINHA'));
+  const [tipo, setTipo] = useState<TipoImpressao>(tipos[0]);
+  const [edit, setEdit] = useState<Config>(() => novoPerfil(tipos[0]));
   const [carregando, setCarregando] = useState(true);
   const [salvando, setSalvando] = useState(false);
   const [excluir, setExcluir] = useState<Config | null>(null);
@@ -97,7 +103,7 @@ export default function ConfigImpressao() {
       </div>
 
       <div className="mb-3 flex flex-wrap gap-1 border-b border-slate-200 dark:border-slate-700">
-        {TIPOS_IMPRESSAO.map((t) => (
+        {tipos.length > 1 && tipos.map((t) => (
           <Permissao key={t} chave="config_impressao.perfil.trocar_tipo" rotulo="Abas de tipo de impressão — Configuração de Impressão" herda="config_impressao.view">
             <button onClick={() => { setTipo(t); setEdit(perfis.find((p) => p.tipo === t && p.padrao) ?? perfis.find((p) => p.tipo === t) ?? novoPerfil(t)); }}
               className={`-mb-px border-b-2 px-4 py-2 text-sm font-semibold ${tipo === t ? 'border-emerald-600 text-emerald-700 dark:text-emerald-400' : 'border-transparent text-slate-500 hover:text-slate-700'}`}>
@@ -250,7 +256,7 @@ export function imprimirTeste(c: Config) {
     .folha{position:relative;width:${largura}mm;height:${altura ? `${altura}mm` : `${(pos[pos.length - 1]?.y ?? 0) + ih + 15}mm`};overflow:hidden;font-family:sans-serif}</style></head>
     <body><div class="folha">${reguaX}${reguaY}${caixas}
     <div style="position:absolute;left:12mm;bottom:4mm;font-size:7pt">Régua em cm. Meça a distância da borda do papel até a caixa 1: deveria ser ${c.margemEsquerdaMm} mm (esquerda) e ${c.margemSuperiorMm} mm (topo). A diferença vai no deslocamento X/Y.</div>
-    </div><script>window.onload=()=>{window.print();}</script></body></html>`;
+    </div><script>window.onafterprint=()=>window.close();window.onload=()=>{window.print();}</script></body></html>`;
   const w = window.open('', '_blank', 'width=900,height=700');
   if (!w) { toast.error('O navegador bloqueou a janela de impressão. Libere pop-ups para este site.'); return; }
   w.document.open(); w.document.write(html); w.document.close();

@@ -17,6 +17,7 @@ import { AnalyticsModal } from './AnalyticsModal';
 import { ChurchPickerModal, type ChurchOption } from './ChurchPickerModal';
 import { Permissao } from '../../lib/permissoes/Permissao';
 import { FONTE_MODELO_FAMILIA, useFonteModelo } from '../../lib/fonteModelo';
+import { printReport } from '../../lib/printReport';
 
 // ─── helpers ────────────────────────────────────────────────────────────────
 
@@ -955,7 +956,7 @@ export default function Cashbook() {
    * somar caixas de igrejas diferentes não é saldo de ninguém. Não altera o
    * líquido nem os demais totais: aparece ao lado.
    */
-  const [saldoCaixa, setSaldoCaixa] = useState<{ saldoAnterior: number; saldoFinal: number } | null>(null);
+  const [saldoCaixa, setSaldoCaixa] = useState<{ saldoAnterior: number; saldoFinal: number; acumula: boolean } | null>(null);
 
   // Comparativo de dízimos: quem dizimou no mês anterior (mesmo escopo) — usado
   // para detectar membros que ainda não dizimaram no período atual.
@@ -1047,7 +1048,7 @@ export default function Cashbook() {
       });
       if (!res.ok) { setSaldoCaixa(null); return; }
       const json = await res.json();
-      setSaldoCaixa({ saldoAnterior: Number(json?.saldoAnterior ?? 0), saldoFinal: Number(json?.saldoFinal ?? 0) });
+      setSaldoCaixa({ saldoAnterior: Number(json?.saldoAnterior ?? 0), saldoFinal: Number(json?.saldoFinal ?? 0), acumula: json?.acumula === true });
     } catch {
       setSaldoCaixa(null); // sem saldo visível é melhor que saldo errado
     }
@@ -1581,7 +1582,7 @@ export default function Cashbook() {
               className={`flex h-12 items-center gap-2 rounded-[14px] border-[1.5px] px-3.5 text-sm font-semibold disabled:opacity-50 max-sm:order-4 max-sm:h-10 max-sm:rounded-full max-sm:px-3 max-sm:text-[13px] md:px-4 ${filtrosCelular ? 'max-sm:hidden' : ''} ${
                 totaisAberto || totaisFixos
                   ? 'border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-900'
-                  : 'border-slate-200 bg-white text-slate-900 hover:border-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-white'
+                  : 'border-slate-200 bg-white text-slate-900 hover:border-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-50'
               }`}
             >
               <Percent className="h-[18px] w-[18px]" strokeWidth={2} />
@@ -2189,6 +2190,7 @@ export default function Cashbook() {
           dataFim={dataFim}
           onClose={() => setShowRelatorio(false)}
           autoShare={relatorioAutoShare}
+          saldo={saldoCaixa ? { anterior: saldoCaixa.saldoAnterior, acumulado: saldoCaixa.saldoFinal, acumula: saldoCaixa.acumula } : null}
         />
       )}
 
@@ -2224,7 +2226,42 @@ export default function Cashbook() {
                   <p className="text-xs text-slate-500">Dizimaram no mês anterior e ainda não no período atual</p>
                 </div>
               </div>
-              <button onClick={() => setShowDizimosFaltando(false)}><X className="w-5 h-5 text-slate-500" /></button>
+              <div className="flex items-center gap-1">
+                <Permissao chave="cashbook.dizimos_faltando.imprimir" rotulo="Imprimir — Dízimos faltando" herda="cashbook.view">
+                  <button
+                    type="button"
+                    title="Imprimir a lista"
+                    disabled={dizimoMembrosFaltando.length === 0}
+                    onClick={() => printReport({
+                      title: 'Dízimos faltando',
+                      subtitle: `${selectedChurch ? selectedChurch.name : 'Todas as igrejas'} · ${periodoLabel} · dizimaram no mês anterior e ainda não neste período`,
+                      orientation: 'portrait',
+                      columns: [{ key: 'n', label: 'Nº', width: '40px' }, { key: 'nome', label: 'Nome' }],
+                      rows: dizimoMembrosFaltando.map((m, i) => ({ n: String(i + 1), nome: m.favorecido })),
+                    })}
+                    className="grid h-8 w-8 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 disabled:opacity-40 dark:hover:bg-slate-800"
+                  >
+                    <Printer className="h-4 w-4" />
+                  </button>
+                </Permissao>
+                <Permissao chave="cashbook.dizimos_faltando.exportar" rotulo="Exportar Excel — Dízimos faltando" herda="cashbook.view">
+                  <button
+                    type="button"
+                    title="Exportar para Excel"
+                    disabled={dizimoMembrosFaltando.length === 0}
+                    onClick={() => {
+                      const ws = XLSX.utils.json_to_sheet(dizimoMembrosFaltando.map((m, i) => ({ 'Nº': i + 1, Nome: m.favorecido })));
+                      const wb = XLSX.utils.book_new();
+                      XLSX.utils.book_append_sheet(wb, ws, 'Dízimos faltando');
+                      XLSX.writeFile(wb, `dizimos-faltando-${dataInicio}.xlsx`);
+                    }}
+                    className="grid h-8 w-8 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 disabled:opacity-40 dark:hover:bg-slate-800"
+                  >
+                    <FileSpreadsheet className="h-4 w-4 text-green-600" />
+                  </button>
+                </Permissao>
+                <button onClick={() => setShowDizimosFaltando(false)} className="grid h-8 w-8 place-items-center rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><X className="w-5 h-5 text-slate-500" /></button>
+              </div>
             </div>
             <div className="flex-1 overflow-y-auto p-2">
               {dizimoMembrosFaltando.length === 0 ? (

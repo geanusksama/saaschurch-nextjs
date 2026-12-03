@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-03T03:48:07.743Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-03T12:22:38.248Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline ab03949a32cf5d2e
+-- Baseline 1cfa4027bf46ec50
 
 -- DEFAULT das colunas em tabelas que ja existem.
 -- Reafirma o default de todas elas: e idempotente e cobre o caso de um
@@ -983,6 +983,8 @@ alter table "public"."feed_stories" alter column "created_at" set default now();
 alter table "public"."field" alter column "created_at" set default CURRENT_TIMESTAMP;
 alter table "public"."field" alter column "password" set default ''::character varying;
 alter table "public"."field" alter column "id" set default gen_random_uuid();
+alter table "public"."financeiro_config_igreja" alter column "acumular_saldo" set default false;
+alter table "public"."financeiro_config_igreja" alter column "updated_at" set default now();
 alter table "public"."financeiro_fechamentos" alter column "id" set default gen_random_uuid();
 alter table "public"."financeiro_fechamentos" alter column "situacao" set default 'FECHADO'::character varying;
 alter table "public"."financeiro_fechamentos" alter column "fechado_em" set default now();

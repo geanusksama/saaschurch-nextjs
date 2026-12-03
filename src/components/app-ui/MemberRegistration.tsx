@@ -427,7 +427,7 @@ function Chips<T extends string | boolean>({
             className={`h-12 rounded-full border-[1.5px] px-[22px] text-[15px] font-semibold transition-all ${
               on
                 ? 'border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-900'
-                : `${falta ? 'border-red-300 dark:border-red-500/60' : 'border-slate-200 dark:border-slate-600'} bg-white text-slate-900 hover:border-slate-400 dark:bg-slate-900 dark:text-white`
+                : `${falta ? 'border-red-300 dark:border-red-500/60' : 'border-slate-200 dark:border-slate-600'} bg-white text-slate-900 hover:border-slate-400 dark:bg-slate-950 dark:text-slate-50`
             }`}
           >
             {option.label}

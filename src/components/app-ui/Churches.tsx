@@ -2152,7 +2152,7 @@ export function Churches() {
     `h-10 rounded-full border-[1.5px] px-4 text-sm font-semibold transition-all ${
       ligado
         ? 'border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-900'
-        : 'border-slate-200 bg-white text-slate-900 hover:border-slate-400 dark:border-slate-600 dark:bg-slate-900 dark:text-white'
+        : 'border-slate-200 bg-white text-slate-900 hover:border-slate-400 dark:border-slate-600 dark:bg-slate-950 dark:text-slate-50'
     }`;
   const selectClasse = 'h-[50px] w-full appearance-none rounded-[14px] border-[1.5px] border-slate-200 bg-white pl-3.5 pr-10 text-[15px] font-medium tracking-normal text-slate-900 outline-none focus:border-slate-900 disabled:bg-slate-50 disabled:text-slate-500 dark:border-slate-600 dark:bg-slate-900 dark:text-white';
   const tituloFiltro = 'text-xs font-bold tracking-[.06em] text-slate-500 dark:text-slate-400';

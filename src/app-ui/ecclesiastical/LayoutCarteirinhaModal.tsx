@@ -3,7 +3,7 @@ import { Loader2, Plus, Printer, Save, Trash2, X } from 'lucide-react';
 import { apiBase } from '../../lib/apiBase';
 import { Permissao } from '../../lib/permissoes/Permissao';
 import {
-  CAMPOS_CARTEIRINHA, CSS_CARTAO, ROTULO_CAMPO, htmlCartao, layoutDaFace, novoCampo,
+  CAMPOS_CARTEIRINHA, CSS_CARTAO, EXEMPLO_CARTEIRINHA, ROTULO_CAMPO, htmlCartao, layoutDaFace, novoCampo,
   type CampoLayout, type Face,
 } from '../../lib/impressao/carteirinha';
 
@@ -31,6 +31,8 @@ export function LayoutCarteirinhaModal({ modelo, onClose, onSaved }: { modelo: M
   const largura = Number(modelo.largura) || 85.6;
   const altura = Number(modelo.altura) || 54;
   const [face, setFace] = useState<Face>('frente');
+  // Aba Prévia: frente e verso com dados fictícios, só para ver (sem arrastar).
+  const [verPrevia, setVerPrevia] = useState(false);
   const [layouts, setLayouts] = useState<Record<Face, CampoLayout[]>>(() => ({ frente: layoutDaFace(modelo, 'frente'), verso: layoutDaFace(modelo, 'verso') }));
   const [sel, setSel] = useState(0);
   const [perfis, setPerfis] = useState<Perfil[]>([]);
@@ -51,6 +53,9 @@ export function LayoutCarteirinhaModal({ modelo, onClose, onSaved }: { modelo: M
   const atual = campos[sel] as CampoLayout | undefined;
   const arte = face === 'frente' ? modelo.frente : modelo.verso;
   const previa = useMemo(() => htmlCartao(arte, campos, null, largura, altura, true), [arte, campos, largura, altura]);
+  const exemplos = useMemo(() => (['frente', 'verso'] as Face[]).map((f) => ({
+    f, html: htmlCartao(f === 'frente' ? modelo.frente : modelo.verso, layouts[f], null, largura, altura, true, EXEMPLO_CARTEIRINHA),
+  })), [layouts, modelo.frente, modelo.verso, largura, altura]);
 
   function alterar(i: number, p: Partial<CampoLayout>) {
     setLayouts((l) => ({ ...l, [face]: l[face].map((c, k) => (k === i ? { ...c, ...p } : c)) }));
@@ -131,12 +136,32 @@ export function LayoutCarteirinhaModal({ modelo, onClose, onSaved }: { modelo: M
           <div className="min-w-0">
             <div className="mb-3 flex gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
               {(['frente', 'verso'] as Face[]).map((f) => (
-                <button key={f} type="button" onClick={() => { setFace(f); setSel(0); }}
-                  className={`h-9 flex-1 rounded-lg text-sm font-semibold capitalize ${face === f ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white' : 'text-slate-500'}`}>
+                <button key={f} type="button" data-sem-permissao="troca de aba da prévia" onClick={() => { setFace(f); setSel(0); setVerPrevia(false); }}
+                  className={`h-9 flex-1 rounded-lg text-sm font-semibold capitalize ${!verPrevia && face === f ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white' : 'text-slate-500'}`}>
                   {f}
                 </button>
               ))}
+              <button type="button" data-sem-permissao="troca de aba da prévia" onClick={() => setVerPrevia(true)}
+                className={`h-9 flex-1 rounded-lg text-sm font-semibold ${verPrevia ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white' : 'text-slate-500'}`}>
+                Prévia
+              </button>
             </div>
+            {verPrevia ? (
+              <div className="flex flex-col gap-4 overflow-auto rounded-xl bg-slate-100 p-4 dark:bg-slate-800">
+                <p className="text-xs text-slate-500 dark:text-slate-400">Como o cartão sai impresso, com dados fictícios (nenhum membro real).</p>
+                {exemplos.map(({ f, html }) => (
+                  <div key={f} className="flex flex-col items-center gap-1.5">
+                    <span className="text-xs font-bold uppercase tracking-[.06em] text-slate-500">{f}</span>
+                    <div className="relative bg-white shadow-sm" style={{ width: largura * ESCALA_PX, height: altura * ESCALA_PX }}>
+                      <div style={{ transform: `scale(${ESCALA_PX / (96 / 25.4)})`, transformOrigin: 'top left', pointerEvents: 'none' }}>
+                        <style>{CSS_CARTAO}</style>
+                        <div dangerouslySetInnerHTML={{ __html: html }} />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (<>
             <div className="overflow-auto rounded-xl bg-slate-100 p-4 dark:bg-slate-800">
               <div
                 className="relative mx-auto cursor-move select-none bg-white"
@@ -156,6 +181,7 @@ export function LayoutCarteirinhaModal({ modelo, onClose, onSaved }: { modelo: M
               </div>
             </div>
             {!arte && <p className="mt-2 text-xs text-amber-600">Este modelo não tem imagem de {face}. Os dados saem sobre o papel em branco.</p>}
+            </>)}
 
             <div className="mt-4 flex flex-wrap gap-1.5">
               {CAMPOS_CARTEIRINHA.filter((c) => !campos.some((x) => x.campo === c.campo)).map((c) => (
@@ -220,7 +246,7 @@ export function LayoutCarteirinhaModal({ modelo, onClose, onSaved }: { modelo: M
             <label className="flex flex-col gap-1 text-xs text-slate-500">
               <span className="flex items-center gap-1"><Printer className="h-3.5 w-3.5" />Perfil de impressão</span>
               <select value={perfilId} onChange={(e) => setPerfilId(e.target.value)} className={inp}>
-                <option value="">Padrão do campo (Financeiro → Config. de Impressão)</option>
+                <option value="">Padrão do campo (Secretaria → Config. de Impressão)</option>
                 {perfis.map((p) => <option key={p.id} value={p.id}>{p.nome}{p.padrao ? ' (padrão)' : ''}</option>)}
               </select>
             </label>

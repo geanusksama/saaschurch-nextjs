@@ -1,5 +1,5 @@
 import type { Linha } from './tipos';
-import { CARGO_TXT, consultar, IGREJA_TXT, JOIN_CARGO, Sql, uuid, type Executor, type Filtros } from './base';
+import { CARGO_TXT, consultar, IGREJA_TXT, igrejaTxt, JOIN_CARGO, lista, Sql, uuids, type Executor, type Filtros } from './base';
 import { limitesSql, periodo } from './servidorSecretaria2';
 
 /** Relatórios de Tesouraria sobre livro_caixa, contas a pagar, anuidades e cultos. */
@@ -23,14 +23,14 @@ const FROM_LC = `from livro_caixa lc join churches c on c.id = lc.church_id join
 function ondeLanc(s: Sql, campoId: string, f: Filtros, semPeriodo = false): string[] {
   const onde = [`r.campo_id = ${s.p(campoId)}::uuid`, 'lc.deleted_at is null', 'c.deleted_at is null'];
   if (!semPeriodo) onde.push(...periodo(s, 'lc.data_lancamento', f));
-  if (uuid(f.igreja)) onde.push(`lc.church_id = ${s.p(f.igreja)}::uuid`);
-  if (uuid(f.regional)) onde.push(`c.regional_id = ${s.p(f.regional)}::uuid`);
-  if (f.zona?.trim()) onde.push(`c.zone = ${s.p(f.zona.trim())}`);
-  if (uuid(f.banco)) onde.push(`lc.banco_id = ${s.p(f.banco)}::uuid`);
-  if (f.forma?.trim()) onde.push(`lc.forma_pg = ${s.p(f.forma.trim())}`);
-  if (uuid(f.departamento)) onde.push(`lc.departamento_id = ${s.p(f.departamento)}::uuid`);
+  if (uuids(f.igreja)) onde.push(`lc.church_id = any(${s.p(uuids(f.igreja))}::uuid[])`);
+  if (uuids(f.regional)) onde.push(`c.regional_id = any(${s.p(uuids(f.regional))}::uuid[])`);
+  if (lista(f.zona)) onde.push(`c.zone = any(${s.p(lista(f.zona))}::text[])`);
+  if (uuids(f.banco)) onde.push(`lc.banco_id = any(${s.p(uuids(f.banco))}::uuid[])`);
+  if (lista(f.forma)) onde.push(`lc.forma_pg = any(${s.p(lista(f.forma))}::text[])`);
+  if (uuids(f.departamento)) onde.push(`lc.departamento_id = any(${s.p(uuids(f.departamento))}::uuid[])`);
   if (f.grupoContas === '01' || f.grupoContas === '02') onde.push(`lc.plano_de_conta like ${s.p(`${f.grupoContas}.%`)}`);
-  if (f.plano?.trim()) onde.push(`lc.plano_de_conta = ${s.p(f.plano.trim())}`);
+  if (lista(f.plano)) onde.push(`lc.plano_de_conta = any(${s.p(lista(f.plano))}::text[])`);
   if (f.tipo === 'RECEITA' || f.tipo === 'DESPESA') onde.push(`lc.tipo = ${s.p(f.tipo)}`);
   return onde;
 }
@@ -143,12 +143,12 @@ const FROM_CP = `from parcelas_contas_pagar p join contas_pagar cp on cp.id = p.
 function ondeCp(s: Sql, campoId: string, f: Filtros, semPeriodo = false) {
   const onde = [`r.campo_id = ${s.p(campoId)}::uuid`, 'cp.deleted_at is null', `p.status <> 'CANCELADA'`];
   if (!semPeriodo) onde.push(...periodo(s, 'p.data_vencimento', f));
-  if (uuid(f.igreja)) onde.push(`cp.church_id = ${s.p(f.igreja)}::uuid`);
-  if (uuid(f.regional)) onde.push(`c.regional_id = ${s.p(f.regional)}::uuid`);
-  if (f.zona?.trim()) onde.push(`c.zone = ${s.p(f.zona.trim())}`);
-  if (uuid(f.banco)) onde.push(`cp.banco_id = ${s.p(f.banco)}::uuid`);
-  if (uuid(f.departamento)) onde.push(`cp.departamento_id = ${s.p(f.departamento)}::uuid`);
-  if (f.plano?.trim()) onde.push(`pc.nome = ${s.p(f.plano.trim())}`);
+  if (uuids(f.igreja)) onde.push(`cp.church_id = any(${s.p(uuids(f.igreja))}::uuid[])`);
+  if (uuids(f.regional)) onde.push(`c.regional_id = any(${s.p(uuids(f.regional))}::uuid[])`);
+  if (lista(f.zona)) onde.push(`c.zone = any(${s.p(lista(f.zona))}::text[])`);
+  if (uuids(f.banco)) onde.push(`cp.banco_id = any(${s.p(uuids(f.banco))}::uuid[])`);
+  if (uuids(f.departamento)) onde.push(`cp.departamento_id = any(${s.p(uuids(f.departamento))}::uuid[])`);
+  if (lista(f.plano)) onde.push(`pc.nome = any(${s.p(lista(f.plano))}::text[])`);
   if (f.credor?.trim()) onde.push(`cr.nome ilike ${s.p(`%${f.credor.trim()}%`)}`);
   if (f.status) onde.push(`p.status = ${s.p(f.status)}`);
   return onde;
@@ -180,8 +180,8 @@ const repasse: Executor = async (rel, campoId, f) => {
   onde.push(`extract(year from lc.data_lancamento) = ${s.p(ano)}`);
   const mes = int(f.mes, 1, 12);
   if (mes) onde.push(`extract(month from lc.data_lancamento) = ${s.p(mes)}`);
-  if (uuid(f.sede)) onde.push(`coalesce(c.host_church_id, c.id) = ${s.p(f.sede)}::uuid`);
-  const sede = `coalesce((select h.code || ' - ' || h.name from churches h where h.id = c.host_church_id), ${IGREJA_TXT})`;
+  if (uuids(f.sede)) onde.push(`coalesce(c.host_church_id, c.id) = any(${s.p(uuids(f.sede))}::uuid[])`);
+  const sede = `coalesce((select ${igrejaTxt('h')} from churches h where h.id = c.host_church_id), ${IGREJA_TXT})`;
   if (rel === 'geral') {
     const meses = MES_ABR.map((_, i) => `sum(case when extract(month from lc.data_lancamento) = ${i + 1} then lc.valor else 0 end) as m${i + 1}`).join(', ');
     return consultar(`select coalesce(rg.name,'') as regional, ${IGREJA_TXT} as igreja, ${meses}, sum(lc.valor) as total
@@ -205,9 +205,9 @@ const comparativo: Executor = async (_rel, campoId, f) => {
   const rgCol = f.agrupar === '1' ? `coalesce(rg.name,'')` : "'Todas as regionais'";
   const somas = `select lc.church_id, sum(${RECEITA}) as receita, sum(${DESPESA}) as despesa ${FROM_LC} where ${onde.join(' and ')} group by lc.church_id`;
   const ondeIg = [`r.campo_id = ${s.p(campoId)}::uuid`, 'c.deleted_at is null'];
-  if (uuid(f.igreja)) ondeIg.push(`c.id = ${s.p(f.igreja)}::uuid`);
-  if (uuid(f.regional)) ondeIg.push(`c.regional_id = ${s.p(f.regional)}::uuid`);
-  if (f.zona?.trim()) ondeIg.push(`c.zone = ${s.p(f.zona.trim())}`);
+  if (uuids(f.igreja)) ondeIg.push(`c.id = any(${s.p(uuids(f.igreja))}::uuid[])`);
+  if (uuids(f.regional)) ondeIg.push(`c.regional_id = any(${s.p(uuids(f.regional))}::uuid[])`);
+  if (lista(f.zona)) ondeIg.push(`c.zone = any(${s.p(lista(f.zona))}::text[])`);
   if (f.semLancamento === '1') ondeIg.push('x.church_id is not null');
   const ls = await consultar(`select ${rgCol} as regional, ${IGREJA_TXT} as igreja, c.code, c.name, coalesce(x.receita, 0) as receita, coalesce(x.despesa, 0) as despesa
     from churches c join regionais r on r.id = c.regional_id left join regionais rg on rg.id = c.regional_id left join (${somas}) x on x.church_id = c.id
@@ -254,11 +254,11 @@ const resultadoAnual: Executor = async (rel, campoId, f) => {
 const ORDEM_DIZ: Record<string, string> = { igreja_rol: 'igreja, matricula nulls last', igreja_nome: 'igreja, nome', igreja_titulo_rol: 'igreja, nivel desc, matricula nulls last', igreja_titulo_nome: 'igreja, nivel desc, nome' };
 function ondeMembroFin(s: Sql, campoId: string, f: Filtros) {
   const onde = [`r.campo_id = ${s.p(campoId)}::uuid`, 'm.deleted_at is null'];
-  if (uuid(f.igreja)) onde.push(`m.church_id = ${s.p(f.igreja)}::uuid`);
-  if (uuid(f.regional)) onde.push(`c.regional_id = ${s.p(f.regional)}::uuid`);
-  if (f.zona?.trim()) onde.push(`c.zone = ${s.p(f.zona.trim())}`);
-  if (uuid(f.cargo)) onde.push(`m.ecclesiastical_title_id = ${s.p(f.cargo)}::uuid`);
-  if (uuid(f.funcao)) onde.push(`exists (select 1 from church_function_history fh where fh.member_id = m.id and fh.function_id = ${s.p(f.funcao)}::uuid and fh.is_active and fh.deleted_at is null)`);
+  if (uuids(f.igreja)) onde.push(`m.church_id = any(${s.p(uuids(f.igreja))}::uuid[])`);
+  if (uuids(f.regional)) onde.push(`c.regional_id = any(${s.p(uuids(f.regional))}::uuid[])`);
+  if (lista(f.zona)) onde.push(`c.zone = any(${s.p(lista(f.zona))}::text[])`);
+  if (uuids(f.cargo)) onde.push(`m.ecclesiastical_title_id = any(${s.p(uuids(f.cargo))}::uuid[])`);
+  if (uuids(f.funcao)) onde.push(`exists (select 1 from church_function_history fh where fh.member_id = m.id and fh.function_id = any(${s.p(uuids(f.funcao))}::uuid[]) and fh.is_active and fh.deleted_at is null)`);
   if (f.obreiros === 'sim') onde.push('coalesce(et.level,0) >= 1');
   if (f.obreiros === 'nao') onde.push('coalesce(et.level,0) < 1');
   if (f.situacao === 'ativos') onde.push(`m.membership_status = 'ATIVO'`);
@@ -270,7 +270,7 @@ const dizimistas: Executor = async (rel, campoId, f) => {
   const s = new Sql();
   const onde = ondeMembroFin(s, campoId, f);
   const igrejaPessoa = rel.endsWith('_pessoa');
-  const igCol = f.agrupar === '1' || rel === 'funcao' ? (igrejaPessoa ? IGREJA_TXT : `(select x.code || ' - ' || x.name from churches x where x.id = lc.church_id)`) : "'Todas as igrejas'";
+  const igCol = f.agrupar === '1' || rel === 'funcao' ? (igrejaPessoa ? IGREJA_TXT : `(select ${igrejaTxt('x')} from churches x where x.id = lc.church_id)`) : "'Todas as igrejas'";
   const lcOnde = [`lc.deleted_at is null`, `lc.member_id = m.id`, `lc.tipo = 'RECEITA'`, DIZIMO];
   let sql: string;
   if (rel.startsWith('anual')) {
@@ -306,7 +306,7 @@ const naoDizimistas: Executor = async (rel, campoId, f) => {
 const extratoContribuintes: Executor = async (_rel, campoId, f) => {
   const s = new Sql();
   const onde = [...ondeLanc(s, campoId, f), 'lc.member_id is not null', `lc.tipo = 'RECEITA'`];
-  if (uuid(f.cargo)) onde.push(`m.ecclesiastical_title_id = ${s.p(f.cargo)}::uuid`);
+  if (uuids(f.cargo)) onde.push(`m.ecclesiastical_title_id = any(${s.p(uuids(f.cargo))}::uuid[])`);
   const rol = int(f.matricula, 0, 1e9);
   if (rol != null) onde.push(`m.rol = ${s.p(rol)}`);
   if (f.pessoa?.trim()) onde.push(`m.full_name ilike ${s.p(`%${f.pessoa.trim()}%`)}`);
@@ -322,9 +322,9 @@ const anuidades: Executor = async (_rel, campoId, f) => {
   const onde = [`a.campo_id = ${s.p(campoId)}::uuid`];
   const ano = int(f.ano, 1900, 2100);
   if (ano) onde.push(`a.ano_referencia = ${s.p(ano)}`);
-  if (uuid(f.igreja)) onde.push(`m.church_id = ${s.p(f.igreja)}::uuid`);
-  if (uuid(f.regional)) onde.push(`c.regional_id = ${s.p(f.regional)}::uuid`);
-  if (uuid(f.cargo)) onde.push(`m.ecclesiastical_title_id = ${s.p(f.cargo)}::uuid`);
+  if (uuids(f.igreja)) onde.push(`m.church_id = any(${s.p(uuids(f.igreja))}::uuid[])`);
+  if (uuids(f.regional)) onde.push(`c.regional_id = any(${s.p(uuids(f.regional))}::uuid[])`);
+  if (uuids(f.cargo)) onde.push(`m.ecclesiastical_title_id = any(${s.p(uuids(f.cargo))}::uuid[])`);
   const rol = int(f.matricula, 0, 1e9);
   if (rol != null) onde.push(`m.rol = ${s.p(rol)}`);
   if (f.pessoa?.trim()) onde.push(`coalesce(m.full_name, a.nome) ilike ${s.p(`%${f.pessoa.trim()}%`)}`);
@@ -337,7 +337,7 @@ const anuidades: Executor = async (_rel, campoId, f) => {
 const contagemOfertas: Executor = async (_rel, campoId, f) => {
   const s = new Sql();
   const onde = [`cr.campo_id = ${s.p(campoId)}::uuid`, 'cr.deleted_at is null', ...periodo(s, 'cr.data_culto', f)];
-  if (uuid(f.igreja)) onde.push(`cr.church_id = ${s.p(f.igreja)}::uuid`);
+  if (uuids(f.igreja)) onde.push(`cr.church_id = any(${s.p(uuids(f.igreja))}::uuid[])`);
   if (f.tipoCulto?.trim()) onde.push(`coalesce(tc.nome, cr.tipo_culto) ilike ${s.p(`%${f.tipoCulto.trim()}%`)}`);
   const ls = await consultar(`select ${IGREJA_TXT} as igreja, cr.data_culto as data, coalesce(tc.nome, cr.tipo_culto) as culto,
       sum(coalesce(cl.qtd_dizimos,0))::int as "qtdeDizimos", sum(coalesce(cl.total_dizimos,0)) as dizimos,

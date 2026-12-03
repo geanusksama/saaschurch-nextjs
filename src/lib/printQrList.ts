@@ -32,9 +32,10 @@ function escapeHtml(value: string) {
 /**
  * Relatório de canhotos com QR Code — um por linha, para recortar e entregar.
  *
- * O QR alterna entre a esquerda e a direita a cada linha de propósito: com dois
- * QRs na mesma coluna, a câmera de quem está recolhendo os papéis lê os dois de
- * uma vez. Alternando, só um QR cai no enquadramento por vez.
+ * QR grande (34 mm) e sempre à esquerda, a pedido do dono (03/12/2026): o de
+ * 22 mm alternando de lado não era lido na hora pela câmera do celular. Cada
+ * canhoto tem espaço em volta do QR para a câmera enquadrar um de cada vez;
+ * a lista fica mais longa, por escolha.
  */
 export async function printQrList(opts: PrintQrListOptions) {
   const { title, subtitle, orientation, items } = opts;
@@ -44,13 +45,13 @@ export async function printQrList(opts: PrintQrListOptions) {
 
   const qrImages = await Promise.all(
     items.map((item) =>
-      QRCode.toDataURL(item.qrValue, { errorCorrectionLevel: "M", margin: 0, width: 320 })
+      QRCode.toDataURL(item.qrValue, { errorCorrectionLevel: "M", margin: 0, width: 480 })
         .catch(() => "")
     )
   );
 
   const strips = items.map((item, index) => {
-    const side = index % 2 === 0 ? "qr-left" : "qr-right";
+    const side = "qr-left";
     const fields = item.fields
       .map((field) => `<div class="field"><span class="fl">${escapeHtml(field.label)}</span><span class="fv">${escapeHtml(field.value || "—")}</span></div>`)
       .join("");
@@ -81,12 +82,12 @@ export async function printQrList(opts: PrintQrListOptions) {
     .hdr-title{font-size:12px;font-weight:700;text-transform:uppercase;margin-bottom:2px}
     .hdr-sub{font-size:8px;color:#555}
     .hdr-brand{font-size:9px;font-weight:700;text-transform:uppercase;color:#555}
-    .strip{display:flex;align-items:center;gap:10px;padding:6px 4px;min-height:24mm;page-break-inside:avoid;break-inside:avoid}
+    .strip{display:flex;align-items:center;gap:14px;padding:10px 4px;min-height:40mm;page-break-inside:avoid;break-inside:avoid}
     .strip.qr-right{flex-direction:row-reverse}
-    .qr{width:24mm;flex:0 0 24mm;text-align:center}
-    .qr img{width:22mm;height:22mm;display:block;margin:0 auto}
-    .qr-fail{width:22mm;height:22mm;margin:0 auto;border:1px dashed #999;display:flex;align-items:center;justify-content:center;color:#999}
-    .qr-cap{display:block;margin-top:2px;font-size:7px;font-weight:700;letter-spacing:.04em;color:#444}
+    .qr{width:36mm;flex:0 0 36mm;text-align:center}
+    .qr img{width:34mm;height:34mm;display:block;margin:0 auto;image-rendering:pixelated}
+    .qr-fail{width:34mm;height:34mm;margin:0 auto;border:1px dashed #999;display:flex;align-items:center;justify-content:center;color:#999}
+    .qr-cap{display:block;margin-top:3px;font-size:8px;font-weight:700;letter-spacing:.04em;color:#444}
     .info{flex:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 12px}
     .strip.qr-right .info{text-align:right}
     .field{border-bottom:.5px solid #e5e7eb;padding-bottom:2px;min-width:0}

@@ -195,8 +195,8 @@ const FAIXA_ETARIA: GrupoDef = {
   id: 'faixa_etaria', nome: '13 - Faixa Etária',
   filtros: [fIgreja, fSituacao],
   relatorios: [
-    { id: 'geral', nome: 'Qtde de Pessoas por Faixa Etária - Geral', titulo: 'Quantidade de Pessoas por Faixa Etária', colunas: [{ id: 'faixa', rotulo: 'Faixa Etária', larg: 'minmax(180px,1fr)' }, { id: 'masculino', rotulo: 'Masculino', tipo: 'numero', larg: '110px' }, { id: 'feminino', rotulo: 'Feminino', tipo: 'numero', larg: '110px' }, { id: 'qtde', rotulo: 'Total', tipo: 'numero', larg: '90px' }], totais: [{ rotulo: 'Total de Pessoas', tipo: 'soma', coluna: 'qtde' }] },
-    { id: 'por_igreja', nome: 'Qtde Pessoas por Faixa Etária - por Igreja', titulo: 'Quantidade de Pessoas por Faixa Etária - por Igreja', colunas: [{ id: 'faixa', rotulo: 'Faixa Etária', larg: 'minmax(180px,1fr)' }, { id: 'masculino', rotulo: 'Masculino', tipo: 'numero', larg: '110px' }, { id: 'feminino', rotulo: 'Feminino', tipo: 'numero', larg: '110px' }, { id: 'qtde', rotulo: 'Total', tipo: 'numero', larg: '90px' }], agruparPor: 'igreja', totais: [{ rotulo: 'Quantidade de Pessoas', tipo: 'soma', coluna: 'qtde' }] },
+    { id: 'geral', nome: 'Qtde de Pessoas por Faixa Etária - Geral', titulo: 'Quantidade de Pessoas por Faixa Etária', colunas: [{ id: 'faixa', rotulo: 'Faixa Etária', larg: 'minmax(180px,1fr)' }, { id: 'masculino', rotulo: 'Masculino', tipo: 'numero', larg: '110px' }, { id: 'feminino', rotulo: 'Feminino', tipo: 'numero', larg: '110px' }, { id: 'semSexo', rotulo: 'Não informado', tipo: 'numero', larg: '120px' }, { id: 'qtde', rotulo: 'Total', tipo: 'numero', larg: '90px' }], totais: [{ rotulo: 'Total de Pessoas', tipo: 'soma', coluna: 'qtde' }] },
+    { id: 'por_igreja', nome: 'Qtde Pessoas por Faixa Etária - por Igreja', titulo: 'Quantidade de Pessoas por Faixa Etária - por Igreja', colunas: [{ id: 'faixa', rotulo: 'Faixa Etária', larg: 'minmax(180px,1fr)' }, { id: 'masculino', rotulo: 'Masculino', tipo: 'numero', larg: '110px' }, { id: 'feminino', rotulo: 'Feminino', tipo: 'numero', larg: '110px' }, { id: 'semSexo', rotulo: 'Não informado', tipo: 'numero', larg: '120px' }, { id: 'qtde', rotulo: 'Total', tipo: 'numero', larg: '90px' }], agruparPor: 'igreja', totais: [{ rotulo: 'Quantidade de Pessoas', tipo: 'soma', coluna: 'qtde' }] },
   ],
 };
 
@@ -205,7 +205,7 @@ const ESTATISTICA_CARGOS: GrupoDef = {
   filtros: [{ id: 'ordem', rotulo: 'Ordem', tipo: 'opcao', padrao: 'cargo', opcoes: [{ valor: 'cargo', rotulo: 'Título' }, { valor: 'total', rotulo: 'Total' }] }, { id: 'agrupar', rotulo: 'Agrupar Igrejas', tipo: 'marcar' }, fIgreja, fRegional, fSituacao],
   relatorios: [{
     id: 'lista', nome: 'Estatística de Títulos', titulo: 'Estatística de Títulos',
-    colunas: [cargo, { id: 'masculino', rotulo: 'Masculino', tipo: 'numero', larg: '110px' }, { id: 'feminino', rotulo: 'Feminino', tipo: 'numero', larg: '110px' }, { id: 'qtde', rotulo: 'Total', tipo: 'numero', larg: '90px' }],
+    colunas: [cargo, { id: 'masculino', rotulo: 'Masculino', tipo: 'numero', larg: '110px' }, { id: 'feminino', rotulo: 'Feminino', tipo: 'numero', larg: '110px' }, { id: 'semSexo', rotulo: 'Não informado', tipo: 'numero', larg: '120px' }, { id: 'qtde', rotulo: 'Total', tipo: 'numero', larg: '90px' }],
     agruparPor: 'igreja', totais: [{ rotulo: 'Total de Pessoas', tipo: 'soma', coluna: 'qtde' }],
   }],
 };
@@ -405,11 +405,11 @@ const EMISSAO_DOCUMENTOS: GrupoDef = {
 
 const colsTransf: ColunaDef[] = [{ id: 'protocolo', rotulo: 'Protocolo', larg: '150px' }, matricula, nome, cargo, { id: 'origem', rotulo: 'Igreja de Origem', larg: 'minmax(200px,1.2fr)' }, { id: 'destino', rotulo: 'Igreja de Destino', larg: 'minmax(200px,1.2fr)' }, { id: 'abertura', rotulo: 'Solicitado em', tipo: 'data', larg: '110px' }];
 const TRANSFERENCIAS: GrupoDef = {
-  id: 'transferencias_pendentes', nome: '17 - Transferências Pendentes', filtros: [fRegional, fZona, { id: 'igreja', rotulo: 'Igreja de Origem', tipo: 'igreja' }],
+  id: 'transferencias_pendentes', nome: '17 - Transferências Pendentes', filtros: [fRegional, fZona, { id: 'igreja', rotulo: 'Igreja de Origem', tipo: 'igreja' }, { id: 'solicitadoInicial', rotulo: 'Solicitado em - Inicial', tipo: 'data' }, { id: 'solicitadoFinal', rotulo: 'Solicitado em - Final', tipo: 'data' }],
   relatorios: [{ id: 'lista', nome: 'Transferências Pendentes', titulo: 'Transferências Pendentes', colunas: colsTransf, agruparPor: 'origem', totais: contagem('Quantidade de Transferências'), orientacao: 'landscape' }],
 };
 const RECEBIMENTOS: GrupoDef = {
-  id: 'recebimentos_pendentes', nome: '18 - Recebimentos Pendentes', filtros: [fRegional, fZona, { id: 'igreja', rotulo: 'Igreja de Destino', tipo: 'igreja' }],
+  id: 'recebimentos_pendentes', nome: '18 - Recebimentos Pendentes', filtros: [fRegional, fZona, { id: 'igreja', rotulo: 'Igreja de Destino', tipo: 'igreja' }, { id: 'solicitadoInicial', rotulo: 'Solicitado em - Inicial', tipo: 'data' }, { id: 'solicitadoFinal', rotulo: 'Solicitado em - Final', tipo: 'data' }],
   relatorios: [{ id: 'lista', nome: 'Recebimentos Pendentes', titulo: 'Recebimentos Pendentes', colunas: colsTransf, agruparPor: 'destino', totais: contagem('Quantidade de Recebimentos'), orientacao: 'landscape' }],
 };
 

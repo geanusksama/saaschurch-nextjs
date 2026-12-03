@@ -8,16 +8,13 @@
  * Caixa" do sistema anterior das igrejas migradas.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, CalendarCheck, CheckCircle2, Landmark, Loader2, Lock, LockOpen, Plus, RotateCcw, Search, Trash2, Wallet, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Landmark, Loader2, Lock, LockOpen, Plus, RotateCcw, Trash2, Wallet, X } from 'lucide-react';
 import { toast } from 'sonner';
-import { usePermissions } from '../../lib/usePermissions';
 import { Permissao } from '../../lib/permissoes/Permissao';
 import { ConfirmDialog } from '../../components/app-ui/shared/ConfirmDialog';
 import type { ChurchOption } from './ChurchPickerModal';
-import { SeletorIgrejaFinanceiro, igrejaInicial } from './SeletorIgrejaFinanceiro';
-import { apiFin, brl, carregarContas, dataBr, MESES, usuarioSalvo, type ContaBanco } from './financeiroApi';
+import { apiFin, brl, carregarContas, dataBr, MESES, type ContaBanco } from './financeiroApi';
 
-const PERM = 'fechamento_caixa';
 
 type Conta = { bancoId: string | null; conta: string; tipoConta: string | null; saldo: number; implantacao: { data: string; valor: number } | null };
 type Mes = {
@@ -26,15 +23,17 @@ type Mes = {
   caixa: string; liberadoAte: string | null;
   fechamento: null | { situacao: string; saldoFinal: number; fechadoPor: string | null; fechadoEm: string | null; estornadoPor: string | null; estornadoEm: string | null; observacao: string | null; divergente: boolean };
 };
-type Resposta = { ano: number; permanente: boolean; contas: Conta[]; meses: Mes[] };
+type Resposta = { ano: number; permanente: boolean; acumula: boolean; contas: Conta[]; meses: Mes[] };
 type SaldoInicial = { id: string; bancoId: string | null; conta: string; dataSaldo: string; valor: number; observacao: string | null; criadoPor: string | null };
 
 const corValor = (v: number) => (v < 0 ? 'text-[#b91c1c] dark:text-[#f87171]' : 'text-slate-900 dark:text-white');
 
-export default function FechamentoCaixa() {
-  const { canView } = usePermissions(usuarioSalvo().profileType || 'church');
-  const [igreja, setIgreja] = useState<ChurchOption | null>(igrejaInicial);
-  const [ano, setAno] = useState(new Date().getFullYear());
+/**
+ * Saldos e fechamento de UMA igreja no ano — fica dentro do "Gerenciar" da
+ * tela Abertura e Fechamento de Caixa (uma tela só para abrir, fechar e ver
+ * saldos, pedido do dono em 04/12/2026).
+ */
+export function PainelFechamentoIgreja({ igreja, ano, onAlterado }: { igreja: ChurchOption; ano: number; onAlterado?: () => void }) {
   const [dados, setDados] = useState<Resposta | null>(null);
   const [saldos, setSaldos] = useState<SaldoInicial[]>([]);
   const [carregando, setCarregando] = useState(false);
@@ -59,9 +58,18 @@ export default function FechamentoCaixa() {
     } finally { setCarregando(false); }
   }, [igreja, ano]);
 
-  // Perfil igreja já entra com a própria igreja escolhida: mostra direto.
-  // eslint-disable-next-line react-hooks/set-state-in-effect, react-hooks/exhaustive-deps -- só na abertura
-  useEffect(() => { if (igrejaInicial()) void buscar(); }, []);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- carrega ao abrir e ao trocar igreja/ano
+  useEffect(() => { void buscar(); }, [buscar]);
+
+  /** Liga/desliga o saldo acumulado (padrão: cada mês começa zerado). */
+  async function alternarAcumula(acumula: boolean) {
+    setGravando(true);
+    try {
+      await apiFin('/finance/config-caixa', { method: 'PUT', body: JSON.stringify({ churchId: igreja.id, acumula }) });
+      toast.success(acumula ? 'A igreja passa a acumular o saldo dos meses anteriores.' : 'Cada mês passa a começar zerado (sem saldo anterior).');
+      void buscar(); onAlterado?.();
+    } catch (e) { toast.error(e instanceof Error ? e.message : 'Não foi possível gravar.'); } finally { setGravando(false); }
+  }
 
   async function confirmar() {
     if (!alvo || !igreja || !dados) return;
@@ -75,7 +83,7 @@ export default function FechamentoCaixa() {
       toast.success(alvo.acao === 'fechar' ? `${MESES[alvo.mes.mes - 1]} fechado.` : `Fechamento de ${MESES[alvo.mes.mes - 1]} estornado. O caixa do mês foi reaberto.`);
       if (r.aviso) toast.warning(r.aviso);
       setAlvo(null); setObservacao('');
-      void buscar();
+      void buscar(); onAlterado?.();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Não foi possível gravar.');
     } finally { setGravando(false); }
@@ -91,53 +99,12 @@ export default function FechamentoCaixa() {
     } catch (e) { toast.error(e instanceof Error ? e.message : 'Não foi possível remover.'); } finally { setGravando(false); }
   }
 
-  if (!canView(PERM)) {
-    return (
-      <div className="p-6">
-        <div className="flex max-w-lg items-start gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4 dark:border-slate-700 dark:bg-slate-800">
-          <Lock className="mt-0.5 h-5 w-5 flex-shrink-0 text-slate-400" />
-          <div>
-            <h2 className="text-sm font-bold text-slate-800 dark:text-white">Sem acesso a esta tela</h2>
-            <p className="mt-1 text-xs text-slate-500">Peça ao administrador a permissão &ldquo;Fechamento do Caixa&rdquo;.</p>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   const atual = dados?.meses.filter((m) => !m.futuro).pop();
   const caixa = dados?.contas.filter((c) => c.tipoConta === 'CAIXA_ESPECIE' || c.bancoId === null).reduce((s, c) => s + c.saldo, 0) ?? 0;
   const bancos = dados?.contas.filter((c) => !(c.tipoConta === 'CAIXA_ESPECIE' || c.bancoId === null)).reduce((s, c) => s + c.saldo, 0) ?? 0;
 
   return (
-    <div className="p-6 text-slate-900 dark:text-slate-100">
-      <div className="mb-6 flex flex-wrap items-center gap-3">
-        <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-emerald-600">
-          <CalendarCheck className="h-5 w-5 text-white" />
-        </div>
-        <div className="min-w-0">
-          <h1 className="text-xl font-bold text-slate-800 dark:text-white">Fechamento do Caixa</h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            O saldo final de cada mês passa para o mês seguinte. Fechar o mês registra o saldo e trava os lançamentos.
-          </p>
-        </div>
-      </div>
-
-      <div className="mb-4 rounded-xl border border-slate-200 bg-white px-3 py-2.5 dark:border-slate-700 dark:bg-slate-800">
-        <div className="flex flex-wrap items-center gap-2">
-          <SeletorIgrejaFinanceiro igreja={igreja} onChange={(c) => { setIgreja(c); setDados(null); }} />
-          <select value={ano} onChange={(e) => setAno(Number(e.target.value))}
-            className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm dark:border-slate-600 dark:bg-slate-700 dark:text-white">
-            {Array.from({ length: 8 }, (_, i) => new Date().getFullYear() + 1 - i).map((a) => <option key={a} value={a}>{a}</option>)}
-          </select>
-          <button onClick={() => void buscar()} disabled={carregando}
-            className="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60">
-            {carregando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-            {carregando ? 'Consultando...' : 'Consultar'}
-          </button>
-        </div>
-      </div>
-
+    <div className="text-slate-900 dark:text-slate-100">
       {erro && (
         <div className="mb-4 flex items-center gap-2 rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:bg-rose-900/20 dark:text-rose-300">
           <AlertTriangle className="h-4 w-4 flex-shrink-0" /> {erro}
@@ -146,7 +113,7 @@ export default function FechamentoCaixa() {
 
       {!dados ? (
         <div className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center text-sm text-slate-500 dark:border-slate-600 dark:bg-slate-800">
-          Escolha a igreja e o ano e clique em Consultar.
+          {carregando ? 'Carregando saldos...' : 'Sem dados.'}
         </div>
       ) : (
         <>
@@ -155,6 +122,25 @@ export default function FechamentoCaixa() {
               <LockOpen className="h-4 w-4 flex-shrink-0" /> O caixa desta igreja está aberto permanentemente (Fluxo de Caixa): fechar registra o saldo, mas não trava lançamentos.
             </div>
           )}
+
+          {/* Saldo anterior: por padrão cada mês começa zerado. */}
+          <div className="mb-4 flex items-start gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 dark:border-slate-700 dark:bg-slate-800">
+            <Permissao chave="fechamento_caixa.config.saldo_anterior" rotulo="Iniciar o mês sem saldo anterior — Abertura e Fechamento de Caixa" herda="fechamento_caixa.edit">
+              <button type="button" role="switch" aria-checked={!dados.acumula} disabled={gravando}
+                onClick={() => void alternarAcumula(!dados.acumula)}
+                className={`relative mt-0.5 inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${!dados.acumula ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-600'}`}>
+                <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${!dados.acumula ? 'translate-x-4' : 'translate-x-0.5'}`} />
+              </button>
+            </Permissao>
+            <div className="text-sm">
+              <div className="font-semibold">Iniciar o mês sem saldo anterior</div>
+              <div className="text-xs text-slate-500">
+                {dados.acumula
+                  ? 'Desmarcado: o saldo final de cada mês passa para o mês seguinte (saldo acumulado).'
+                  : 'Marcado (padrão): cada mês começa zerado; o saldo anterior não é considerado.'}
+              </div>
+            </div>
+          </div>
 
           {/* Síntese dos saldos — fim do ano consultado (ou hoje, no ano corrente) */}
           <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -264,8 +250,8 @@ export default function FechamentoCaixa() {
               )}
             </div>
 
-            {/* Saldo de implantação */}
-            <div className="rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
+            {/* Saldo de implantação — só faz sentido para quem acumula saldo */}
+            <div className={`rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800 ${dados.acumula ? '' : 'hidden'}`}>
               <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-slate-700">
                 <div>
                   <div className="text-sm font-bold">Saldo de implantação</div>

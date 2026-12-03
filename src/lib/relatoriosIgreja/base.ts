@@ -20,6 +20,12 @@ export class Sql {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const uuid = (v: string | undefined) => (v && UUID.test(v) ? v : undefined);
+/** Separador dos filtros de seleção múltipla. Não é vírgula porque plano de conta, forma de pagamento e zona são texto livre e podem ter vírgula. */
+export const SEP_LISTA = '\u001f';
+/** Filtro de lista com seleção múltipla: valores unidos por SEP_LISTA (undefined quando vazio). */
+export const lista = (v: string | undefined) => { const l = (v ?? '').split(SEP_LISTA).map((x) => x.trim()).filter(Boolean); return l.length ? l : undefined; };
+/** Igual a `lista`, só com UUIDs válidos. */
+export const uuids = (v: string | undefined) => { const l = lista(v)?.filter((x) => UUID.test(x)); return l?.length ? l : undefined; };
 
 export async function consultar(sql: string, params: unknown[]): Promise<Linha[]> {
   const linhas = await prisma.$queryRawUnsafe<Array<Record<string, unknown>>>(`${sql} limit ${LIMITE_LINHAS}`, ...params);
@@ -39,9 +45,9 @@ function normalizar(v: unknown): string | number | null {
 /** Condições comuns de pessoa: campo ativo, igreja, regional, zona e situação. */
 export function ondePessoa(s: Sql, campoId: string, f: Filtros, alias = 'm'): string[] {
   const onde = [`r.campo_id = ${s.p(campoId)}::uuid`, `${alias}.deleted_at is null`];
-  if (uuid(f.igreja)) onde.push(`${alias}.church_id = ${s.p(f.igreja)}::uuid`);
-  if (uuid(f.regional)) onde.push(`c.regional_id = ${s.p(f.regional)}::uuid`);
-  if (f.zona?.trim()) onde.push(`c.zone = ${s.p(f.zona.trim())}`);
+  if (uuids(f.igreja)) onde.push(`${alias}.church_id = any(${s.p(uuids(f.igreja))}::uuid[])`);
+  if (uuids(f.regional)) onde.push(`c.regional_id = any(${s.p(uuids(f.regional))}::uuid[])`);
+  if (lista(f.zona)) onde.push(`c.zone = any(${s.p(lista(f.zona))}::text[])`);
   if (f.situacao === 'ativos') onde.push(`${alias}.membership_status = 'ATIVO'`);
   if (f.situacao === 'inativos') onde.push(`coalesce(${alias}.membership_status,'') <> 'ATIVO'`);
   return onde;
@@ -49,6 +55,9 @@ export function ondePessoa(s: Sql, campoId: string, f: Filtros, alias = 'm'): st
 
 /** Joins de pessoa → igreja → regional (para o filtro de campo). */
 export const JOIN_PESSOA = 'join churches c on c.id = m.church_id join regionais r on r.id = c.regional_id';
-export const IGREJA_TXT = "c.code || ' - ' || c.name";
+/** "código - nome"; quando o nome já começa pelo código (ex.: "01-002-042 - JD SAO FERNANDO"), só o nome. */
+// nullif: igreja ausente (left join sem par) tem que dar NULL, senão o coalesce de quem chama nunca chega no valor reserva.
+export const igrejaTxt = (a: string) => `nullif(case when ${a}.code is not null and ${a}.name ilike ${a}.code || '%' then ${a}.name else concat_ws(' - ', ${a}.code, ${a}.name) end, '')`;
+export const IGREJA_TXT = igrejaTxt('c');
 export const CARGO_TXT = "coalesce(et.name, m.ecclesiastical_title, 'Membro')";
 export const JOIN_CARGO = 'left join ecclesiastical_titles et on et.id = m.ecclesiastical_title_id';

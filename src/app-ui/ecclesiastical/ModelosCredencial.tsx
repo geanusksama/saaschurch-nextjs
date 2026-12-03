@@ -217,7 +217,7 @@ export default function ModelosCredencial() {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {models.map((m) => (
-                <tr key={m.id} className="hover:bg-slate-50 transition-colors">
+                <tr key={m.id} onClick={() => setPreviewModel(m)} title="Clique para visualizar" className="cursor-pointer hover:bg-slate-50 transition-colors">
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-3">
                       {/* Front image thumbnail */}
@@ -248,7 +248,8 @@ export default function ModelosCredencial() {
                       {m.ativo !== false ? "Ativo" : "Inativo"}
                     </span>
                   </td>
-                  <td className="px-4 py-3">
+                  {/* As ações não abrem a prévia: cada botão faz só o seu. */}
+                  <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
                     <div className="flex items-center gap-1 justify-end">
                       <button onClick={() => setPreviewModel(m)} className="p-1.5 rounded hover:bg-slate-100 text-slate-500 hover:text-blue-600" title="Visualizar">
                         <Eye size={15} />
