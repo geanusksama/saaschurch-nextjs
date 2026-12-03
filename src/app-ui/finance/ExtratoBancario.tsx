@@ -53,13 +53,17 @@ export default function ExtratoBancario() {
   const [baixandoModelo, setBaixandoModelo] = useState(false);
 
   useEffect(() => {
-    void carregarContas().then((c) => {
+    const recarregar = () => void carregarContas().then((c) => {
       // Caixa em espécie não tem extrato: só contas bancárias.
       const bancarias = c.filter((x) => x.tipo_conta !== 'CAIXA_ESPECIE');
       setContas(bancarias);
       const p = bancarias.find((x) => x.is_default) ?? bancarias[0];
-      if (p) setBancoId(p.id);
+      setBancoId((atual) => (atual && bancarias.some((x) => x.id === atual) ? atual : p?.id ?? ''));
     });
+    recarregar();
+    // Conta cadastrada em outra aba (Configurações → Bancos) aparece ao voltar para esta.
+    window.addEventListener('focus', recarregar);
+    return () => window.removeEventListener('focus', recarregar);
   }, []);
 
   const buscar = useCallback(async (qual: Aba = aba) => {
@@ -182,7 +186,7 @@ export default function ExtratoBancario() {
         {igreja && contas.length === 0 && (
           <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-900/20 dark:text-amber-200">
             <AlertTriangle className="h-4 w-4 flex-shrink-0" />
-            <span>Nenhuma conta bancária cadastrada. Dá para baixar o modelo e conferir o arquivo; para confirmar a importação, cadastre a conta.</span>
+            <span>Nenhuma conta bancária cadastrada. O &ldquo;Caixa (espécie)&rdquo; não aparece aqui porque dinheiro em espécie não tem extrato: crie em Bancos um <b>Novo item</b> com tipo <b>Conta Corrente</b> (código 02, por exemplo). Sem ela dá para baixar o modelo e conferir, mas não para confirmar.</span>
             <button type="button" data-sem-permissao="atalho para Configurações → Bancos"
               onClick={() => (canView('settings_bancos') ? navigate('/app-ui/config/bancos') : toast.error('Você não tem permissão para cadastrar contas (Configurações → Bancos). Peça ao administrador.'))}
               className="inline-flex items-center gap-1 rounded-md bg-white px-2 py-1 font-semibold text-amber-900 ring-1 ring-amber-200 hover:bg-amber-100 dark:bg-slate-800 dark:text-amber-200 dark:ring-amber-800">
