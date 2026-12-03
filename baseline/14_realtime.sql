@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-11-28T02:44:22.302Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-03T03:48:07.747Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline 7e2902d083a13a9f
+-- Baseline ab03949a32cf5d2e
 
 -- Realtime: tabelas publicadas
 do $$ begin alter publication supabase_realtime add table "public"."app_push_notifications";

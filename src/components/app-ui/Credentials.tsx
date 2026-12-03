@@ -10,6 +10,8 @@ import { PrintModal } from './shared/PrintModal';
 import { printReport } from '../../lib/printReport';
 import * as XLSX from 'xlsx';
 import { Permissao } from '../../lib/permissoes/Permissao';
+import { htmlImpressaoCarteirinhas, type ModeloCarteirinha } from '../../lib/impressao/carteirinha';
+import { escolherPerfil, type ConfigImpressao } from '../../lib/impressao/config';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type CampoOption = { id: string; name: string; code?: string | null };
@@ -322,6 +324,65 @@ export function Credentials() {
   }
 
   const [exportingExcel, setExportingExcel] = useState(false);
+  const [imprimindoCartoes, setImprimindoCartoes] = useState(false);
+
+  /**
+   * Imprime as carteirinhas das credenciais que estão na lista (mesmos
+   * filtros): arte do modelo, dados do membro no layout do modelo e a grade
+   * do perfil CARTEIRINHA (Financeiro → Config. de Impressão).
+   */
+  async function imprimirCarteirinhas() {
+    if (visibleRows.length === 0) { showToast(false, 'Nenhuma credencial na lista para imprimir.'); return; }
+    // Janela aberta antes dos awaits: depois deles o navegador bloqueia como pop-up.
+    const janela = window.open('', '_blank', 'width=1000,height=800');
+    if (!janela) { showToast(false, 'O navegador bloqueou a janela de impressão.'); return; }
+    janela.document.write('<p style="font-family:Arial;padding:24px">Preparando as carteirinhas...</p>');
+    setImprimindoCartoes(true);
+    try {
+      const params = new URLSearchParams();
+      if (selectedChurchId) params.set('church_id', selectedChurchId);
+      if (selectedStatus) params.set('situacao', selectedStatus);
+      const [rRel, rMod, rPerf] = await Promise.all([
+        authFetch(`${apiBase}/credential-requests/report?${params}`),
+        authFetch(`${apiBase}/credential-models`),
+        authFetch(`${apiBase}/finance/config-impressao?tipo=CARTEIRINHA`),
+      ]);
+      if (!rRel.ok || !rMod.ok) throw new Error('Não foi possível carregar as credenciais ou os modelos.');
+      const relatorio: ReportRow[] = await rRel.json();
+      const modelos: Array<ModeloCarteirinha & { nome?: string; config_impressao_id?: string | null }> = await rMod.json();
+      const perfis: ConfigImpressao[] = rPerf.ok ? ((await rPerf.json()).perfis || []) : [];
+      const visiveis = new Set(visibleRows.map((v) => String(v.id)));
+      const porNome = new Map(modelos.map((m) => [m.nome || '', m]));
+      const semModelo: string[] = [];
+      const grupos = new Map<string, { perfil: ConfigImpressao; itens: Array<{ dados: ReportRow; modelo: ModeloCarteirinha }> }>();
+      for (const r of relatorio) {
+        if (!visiveis.has(String(r.id))) continue;
+        const modelo = porNome.get(r.modelo || '') || porNome.get(r.tipo || '');
+        if (!modelo) { semModelo.push(r.nome || String(r.id)); continue; }
+        const perfil = escolherPerfil(perfis, 'CARTEIRINHA', modelo.config_impressao_id);
+        const chave = perfil.id || 'padrao';
+        if (!grupos.has(chave)) grupos.set(chave, { perfil, itens: [] });
+        grupos.get(chave)!.itens.push({ dados: r, modelo });
+      }
+      if (grupos.size === 0) throw new Error('Nenhuma credencial da lista tem modelo de carteirinha cadastrado.');
+      // Um perfil por impressão: modelos com perfis diferentes saem um após o outro.
+      const [primeiro] = [...grupos.values()];
+      const itens = primeiro.itens;
+      janela.document.open();
+      janela.document.write(htmlImpressaoCarteirinhas(itens, primeiro.perfil, 'Carteirinhas'));
+      janela.document.close();
+      const avisos = [
+        semModelo.length ? `${semModelo.length} sem modelo de carteirinha` : '',
+        grupos.size > 1 ? 'há modelos com outro perfil de impressão: filtre por tipo para imprimi-los' : '',
+      ].filter(Boolean);
+      showToast(avisos.length === 0, `${itens.length} carteirinha(s) prontas para imprimir.${avisos.length ? ' Atenção: ' + avisos.join('; ') + '.' : ''}`);
+    } catch (e) {
+      janela.close();
+      showToast(false, e instanceof Error ? e.message : 'Erro ao preparar as carteirinhas.');
+    } finally {
+      setImprimindoCartoes(false);
+    }
+  }
 
   async function exportToExcel() {
     setExportingExcel(true);
@@ -479,6 +540,13 @@ export function Credentials() {
               className="flex h-10 items-center gap-2 whitespace-nowrap rounded-[10px] border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 md:px-3.5 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
               <Printer className="h-4 w-4" strokeWidth={2} />
               <span className="hidden md:inline">Imprimir</span>
+            </button>
+          </Permissao>
+          <Permissao chave="credentials.credentials.imprimir_carteirinhas" rotulo="Imprimir carteirinhas — Credentials" herda="credentials.view">
+            <button onClick={imprimirCarteirinhas} disabled={imprimindoCartoes} title="Imprimir as carteirinhas da lista (layout do modelo e perfil de impressão)"
+              className="flex h-10 items-center gap-2 whitespace-nowrap rounded-[10px] border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 md:px-3.5 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 disabled:opacity-60 disabled:cursor-not-allowed">
+              {imprimindoCartoes ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-4 w-4" strokeWidth={2} />}
+              <span className="hidden md:inline">Carteirinhas</span>
             </button>
           </Permissao>
           <Permissao chave="credentials.credentials.nova_credencial" rotulo="Nova Credencial — Credentials" herda="credentials.view">

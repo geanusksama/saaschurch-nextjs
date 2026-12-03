@@ -169,6 +169,16 @@ export const DEFAULT_PERMISSION_MODULES: PermissionModule[] = [
   { group: 'Finanças', name: 'Livro Caixa',            key: 'cashbook',        permissions: mkPerms(full(), full(), full(), admin()) },
   { group: 'Finanças', name: 'Lançamentos',             key: 'finance_entries', permissions: mkPerms(full(), full(), full(), admin()) },
   { group: 'Finanças', name: 'Fluxo de Caixa',         key: 'cash_flow',       permissions: mkPerms(full(), mngr(), none(), none()) },
+  // Fechamento do Caixa: saldo que passa de um mês para o outro, fechar/estornar
+  // o mês e saldo de implantação. A igreja vê o próprio saldo; fechar e
+  // estornar são do campo para cima (como abrir/fechar no Fluxo de Caixa).
+  { group: 'Finanças', name: 'Fechamento do Caixa',    key: 'fechamento_caixa', permissions: mkPerms(full(), mngr(), mngr(), mngr()) },
+  // Extrato Bancário: o tesoureiro da igreja importa o extrato da conta dela
+  // e concilia com o livro caixa. `create` importa e lança; `edit` concilia.
+  { group: 'Finanças', name: 'Extrato Bancário',       key: 'extrato_bancario', permissions: mkPerms(full(), full(), full(), admin()) },
+  // Perfis de papel/impressora (recibo, carteirinha, etiquetas). Valem para o
+  // campo inteiro, então alterar é do campo para cima.
+  { group: 'Finanças', name: 'Configuração de Impressão', key: 'config_impressao', permissions: mkPerms(full(), mngr(), mngr(), admin()) },
   { group: 'Finanças', name: 'Planilhas',               key: 'spreadsheets',    permissions: mkPerms(full(), mngr(), mngr(), admin()) },
   { group: 'Finanças', name: 'Tesouraria (geral)',      key: 'finance',         permissions: mkPerms(mngr(), mngr(), mngr(), admin()) },
   // Contas a Pagar. `view` abre a tela e os relatórios; `create` lança conta;

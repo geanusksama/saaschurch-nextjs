@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-11-28T02:44:22.301Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-03T03:48:07.746Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline 7e2902d083a13a9f
+-- Baseline ab03949a32cf5d2e
 
 -- Row Level Security
 alter table "public"."_prisma_migrations" enable row level security;
@@ -125,6 +125,7 @@ alter table "public"."communication_templates" enable row level security;
 alter table "public"."conamad_anuidades" enable row level security;
 alter table "public"."conamad_ministros" enable row level security;
 alter table "public"."conamad_sincronizacoes" enable row level security;
+alter table "public"."config_impressao" enable row level security;
 alter table "public"."consecration_schedules" enable row level security;
 alter table "public"."contabilidade_acessos" enable row level security;
 alter table "public"."contabilidade_agendamentos" enable row level security;
@@ -194,6 +195,8 @@ alter table "public"."event_seats" enable row level security;
 alter table "public"."event_sectors" enable row level security;
 alter table "public"."event_ticket_transfer" enable row level security;
 alter table "public"."events" enable row level security;
+alter table "public"."extrato_importacoes" enable row level security;
+alter table "public"."extrato_itens" enable row level security;
 alter table "public"."face_detections" enable row level security;
 alter table "public"."face_enrollment_jobs" enable row level security;
 alter table "public"."face_enrollment_signals" enable row level security;
@@ -205,6 +208,8 @@ alter table "public"."feed_post_likes" enable row level security;
 alter table "public"."feed_posts" enable row level security;
 alter table "public"."feed_stories" enable row level security;
 alter table "public"."field" enable row level security;
+alter table "public"."financeiro_fechamentos" enable row level security;
+alter table "public"."financeiro_saldos_iniciais" enable row level security;
 alter table "public"."financial_accounts" enable row level security;
 alter table "public"."financial_categories" enable row level security;
 alter table "public"."forma_pagamento" enable row level security;

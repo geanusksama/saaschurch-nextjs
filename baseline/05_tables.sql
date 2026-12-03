@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-11-28T02:44:22.294Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-03T03:48:07.739Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline 7e2902d083a13a9f
+-- Baseline ab03949a32cf5d2e
 
 -- Tabelas (colunas, defaults, not null, identity, generated)
 
@@ -1892,6 +1892,39 @@ create table if not exists "public"."conamad_sincronizacoes" (
   "criado_em" timestamp(3) without time zone default CURRENT_TIMESTAMP not null
 );
 
+create table if not exists "public"."config_impressao" (
+  "id" uuid default gen_random_uuid() not null,
+  "campo_id" uuid,
+  "tipo" character varying(20) not null,
+  "nome" character varying(120) not null,
+  "papel" character varying(20) default 'A4'::character varying not null,
+  "papel_largura_mm" numeric(7,2) default 210 not null,
+  "papel_altura_mm" numeric(7,2),
+  "orientacao" character varying(10) default 'portrait'::character varying not null,
+  "margem_superior_mm" numeric(6,2) default 10 not null,
+  "margem_inferior_mm" numeric(6,2) default 10 not null,
+  "margem_esquerda_mm" numeric(6,2) default 10 not null,
+  "margem_direita_mm" numeric(6,2) default 10 not null,
+  "deslocamento_x_mm" numeric(6,2) default 0 not null,
+  "deslocamento_y_mm" numeric(6,2) default 0 not null,
+  "escala" integer default 100 not null,
+  "fonte_tamanho_pt" numeric(5,2) default 10 not null,
+  "item_largura_mm" numeric(7,2),
+  "item_altura_mm" numeric(7,2),
+  "colunas" integer default 1 not null,
+  "linhas" integer default 1 not null,
+  "espaco_horizontal_mm" numeric(6,2) default 0 not null,
+  "espaco_vertical_mm" numeric(6,2) default 0 not null,
+  "frente_verso" character varying(20) default 'MESMA_FOLHA'::character varying not null,
+  "vias" integer default 1 not null,
+  "mostrar_bordas_corte" boolean default false not null,
+  "is_default" boolean default false not null,
+  "ativo" boolean default true not null,
+  "updated_by_nome" character varying(255),
+  "created_at" timestamp(6) with time zone default now() not null,
+  "updated_at" timestamp(6) with time zone default now() not null
+);
+
 create table if not exists "public"."consecration_schedules" (
   "id" uuid default gen_random_uuid() not null,
   "church_id" uuid not null,
@@ -3035,6 +3068,44 @@ create table if not exists "public"."events" (
   "campo_id" uuid
 );
 
+create table if not exists "public"."extrato_importacoes" (
+  "id" uuid default gen_random_uuid() not null,
+  "church_id" uuid not null,
+  "banco_id" uuid,
+  "arquivo_nome" character varying(255),
+  "formato" character varying(10) not null,
+  "data_inicial" date,
+  "data_final" date,
+  "saldo_final" numeric(15,2),
+  "qtd_itens" integer default 0 not null,
+  "qtd_duplicados" integer default 0 not null,
+  "total_creditos" numeric(15,2) default 0 not null,
+  "total_debitos" numeric(15,2) default 0 not null,
+  "importado_por" uuid,
+  "importado_por_nome" character varying(255),
+  "created_at" timestamp(6) with time zone default now() not null
+);
+
+create table if not exists "public"."extrato_itens" (
+  "id" uuid default gen_random_uuid() not null,
+  "importacao_id" uuid not null,
+  "church_id" uuid not null,
+  "banco_id" uuid,
+  "data" date not null,
+  "valor" numeric(15,2) not null,
+  "tipo" character varying(1) not null,
+  "documento" character varying(100),
+  "historico" text,
+  "identificador" character varying(255),
+  "chave" character varying(64) not null,
+  "situacao" character varying(20) default 'PENDENTE'::character varying not null,
+  "livro_caixa_id" uuid,
+  "tratado_por" uuid,
+  "tratado_por_nome" character varying(255),
+  "tratado_em" timestamp(6) with time zone,
+  "created_at" timestamp(6) with time zone default now() not null
+);
+
 create table if not exists "public"."face_detections" (
   "id" uuid not null,
   "session_id" uuid not null,
@@ -3184,6 +3255,41 @@ create table if not exists "public"."field" (
   "headquarters_name" character varying(255),
   "password" character varying(255) default ''::character varying,
   "id" uuid default gen_random_uuid() not null
+);
+
+create table if not exists "public"."financeiro_fechamentos" (
+  "id" uuid default gen_random_uuid() not null,
+  "church_id" uuid not null,
+  "ano" integer not null,
+  "mes" integer not null,
+  "saldo_anterior" numeric(15,2) not null,
+  "receitas" numeric(15,2) not null,
+  "despesas" numeric(15,2) not null,
+  "saldo_final" numeric(15,2) not null,
+  "saldos_contas" jsonb,
+  "situacao" character varying(20) default 'FECHADO'::character varying not null,
+  "observacao" text,
+  "fechado_por" uuid,
+  "fechado_por_nome" character varying(255),
+  "fechado_em" timestamp(6) with time zone default now() not null,
+  "estornado_por" uuid,
+  "estornado_por_nome" character varying(255),
+  "estornado_em" timestamp(6) with time zone,
+  "created_at" timestamp(6) with time zone default now() not null,
+  "updated_at" timestamp(6) with time zone default now() not null
+);
+
+create table if not exists "public"."financeiro_saldos_iniciais" (
+  "id" uuid default gen_random_uuid() not null,
+  "church_id" uuid not null,
+  "banco_id" uuid,
+  "data_saldo" date not null,
+  "valor" numeric(15,2) not null,
+  "observacao" text,
+  "created_by" uuid,
+  "created_by_nome" character varying(255),
+  "created_at" timestamp(6) with time zone default now() not null,
+  "updated_at" timestamp(6) with time zone default now() not null
 );
 
 create table if not exists "public"."financial_accounts" (
@@ -5201,7 +5307,10 @@ create table if not exists "public"."tbcarteirinha" (
   "criadopor" text,
   "idfirebase" text,
   "via" text,
-  "updated_at" timestamp with time zone default now() not null
+  "updated_at" timestamp with time zone default now() not null,
+  "layout_frente" jsonb,
+  "layout_verso" jsonb,
+  "config_impressao_id" uuid
 );
 
 create table if not exists "public"."tbcredencial" (

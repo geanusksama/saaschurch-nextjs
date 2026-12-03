@@ -534,6 +534,42 @@ export const COMPONENTES_PERMISSAO: DefPermissao[] = [
     "arquivo": "src/lib/conamad/permissoes.ts"
   },
   {
+    "chave": "config_impressao.perfil.duplicar",
+    "rotulo": "Duplicar perfil — Configuração de Impressão",
+    "herda": "config_impressao.edit",
+    "arquivo": "src/app-ui/finance/ConfigImpressao.tsx"
+  },
+  {
+    "chave": "config_impressao.perfil.excluir",
+    "rotulo": "Excluir perfil — Configuração de Impressão",
+    "herda": "config_impressao.delete",
+    "arquivo": "src/app-ui/finance/ConfigImpressao.tsx"
+  },
+  {
+    "chave": "config_impressao.perfil.novo",
+    "rotulo": "Novo perfil — Configuração de Impressão",
+    "herda": "config_impressao.edit",
+    "arquivo": "src/app-ui/finance/ConfigImpressao.tsx"
+  },
+  {
+    "chave": "config_impressao.perfil.pagina_teste",
+    "rotulo": "Página de teste — Configuração de Impressão",
+    "herda": "config_impressao.view",
+    "arquivo": "src/app-ui/finance/ConfigImpressao.tsx"
+  },
+  {
+    "chave": "config_impressao.perfil.salvar",
+    "rotulo": "Salvar perfil — Configuração de Impressão",
+    "herda": "config_impressao.edit",
+    "arquivo": "src/app-ui/finance/ConfigImpressao.tsx"
+  },
+  {
+    "chave": "config_impressao.perfil.trocar_tipo",
+    "rotulo": "Abas de tipo de impressão — Configuração de Impressão",
+    "herda": "config_impressao.view",
+    "arquivo": "src/app-ui/finance/ConfigImpressao.tsx"
+  },
+  {
     "chave": "consecration.consecration_new.salvar_consagracao",
     "rotulo": "Salvar Consagração — Consecration New",
     "herda": "consecration.view",
@@ -714,6 +750,12 @@ export const COMPONENTES_PERMISSAO: DefPermissao[] = [
     "arquivo": "src/app-ui/ecclesiastical/ModelosCredencial.tsx"
   },
   {
+    "chave": "credential_models.modelos_credencial.layout",
+    "rotulo": "Layout de impressão — Modelos Credencial",
+    "herda": "credential_models.edit",
+    "arquivo": "src/app-ui/ecclesiastical/LayoutCarteirinhaModal.tsx"
+  },
+  {
     "chave": "credential_models.modelos_credencial.novo_modelo",
     "rotulo": "Novo Modelo — Modelos Credencial",
     "herda": "credential_models.create",
@@ -734,6 +776,12 @@ export const COMPONENTES_PERMISSAO: DefPermissao[] = [
   {
     "chave": "credentials.credentials.imprimir",
     "rotulo": "Imprimir — Credentials",
+    "herda": "credentials.view",
+    "arquivo": "src/components/app-ui/Credentials.tsx"
+  },
+  {
+    "chave": "credentials.credentials.imprimir_carteirinhas",
+    "rotulo": "Imprimir carteirinhas — Credentials",
     "herda": "credentials.view",
     "arquivo": "src/components/app-ui/Credentials.tsx"
   },
@@ -1348,6 +1396,60 @@ export const COMPONENTES_PERMISSAO: DefPermissao[] = [
     "rotulo": "Salvar — Agenda",
     "herda": "events.view",
     "arquivo": "src/components/app-ui/Agenda.tsx"
+  },
+  {
+    "chave": "extrato_bancario.conciliacao.conciliar",
+    "rotulo": "Conciliar — Extrato Bancário",
+    "herda": "extrato_bancario.edit",
+    "arquivo": "src/app-ui/finance/ExtratoBancario.tsx"
+  },
+  {
+    "chave": "extrato_bancario.conciliacao.desfazer",
+    "rotulo": "Desfazer conciliação — Extrato Bancário",
+    "herda": "extrato_bancario.edit",
+    "arquivo": "src/app-ui/finance/ExtratoBancario.tsx"
+  },
+  {
+    "chave": "extrato_bancario.conciliacao.lancar",
+    "rotulo": "Lançar no Livro Caixa — Extrato Bancário",
+    "herda": "extrato_bancario.create",
+    "arquivo": "src/app-ui/finance/ExtratoBancario.tsx"
+  },
+  {
+    "chave": "extrato_bancario.conciliacao.remover",
+    "rotulo": "Remover da conciliação — Extrato Bancário",
+    "herda": "extrato_bancario.edit",
+    "arquivo": "src/app-ui/finance/ExtratoBancario.tsx"
+  },
+  {
+    "chave": "extrato_bancario.importacao.importar",
+    "rotulo": "Importar extrato — Extrato Bancário",
+    "herda": "extrato_bancario.create",
+    "arquivo": "src/app-ui/finance/ExtratoBancario.tsx"
+  },
+  {
+    "chave": "fechamento_caixa.fechamento.estornar",
+    "rotulo": "Estornar fechamento — Fechamento do Caixa",
+    "herda": "fechamento_caixa.edit",
+    "arquivo": "src/app-ui/finance/FechamentoCaixa.tsx"
+  },
+  {
+    "chave": "fechamento_caixa.fechamento.fechar",
+    "rotulo": "Fechar mês — Fechamento do Caixa",
+    "herda": "fechamento_caixa.edit",
+    "arquivo": "src/app-ui/finance/FechamentoCaixa.tsx"
+  },
+  {
+    "chave": "fechamento_caixa.saldo_inicial.excluir",
+    "rotulo": "Excluir saldo de implantação — Fechamento do Caixa",
+    "herda": "fechamento_caixa.delete",
+    "arquivo": "src/app-ui/finance/FechamentoCaixa.tsx"
+  },
+  {
+    "chave": "fechamento_caixa.saldo_inicial.registrar",
+    "rotulo": "Registrar saldo de implantação — Fechamento do Caixa",
+    "herda": "fechamento_caixa.edit",
+    "arquivo": "src/app-ui/finance/FechamentoCaixa.tsx"
   },
   {
     "chave": "finance_executive.diretoria.excel",
@@ -4845,6 +4947,12 @@ export const ACOES_GENERICAS_EM_USO: Record<string, string[]> = {
   "churches.edit": [
     "src/app-ui/finance/DizimoBlocos.tsx"
   ],
+  "config_impressao.delete": [
+    "src/app-ui/finance/ConfigImpressao.tsx"
+  ],
+  "config_impressao.edit": [
+    "src/app-ui/finance/ConfigImpressao.tsx"
+  ],
   "contas_pagar.create": [
     "src/app-ui/finance/ContasPagar.tsx"
   ],
@@ -4861,6 +4969,7 @@ export const ACOES_GENERICAS_EM_USO: Record<string, string[]> = {
     "src/app-ui/ecclesiastical/ModelosCredencial.tsx"
   ],
   "credential_models.edit": [
+    "src/app-ui/ecclesiastical/LayoutCarteirinhaModal.tsx",
     "src/app-ui/ecclesiastical/ModelosCredencial.tsx"
   ],
   "dizimo_blocos.create": [
@@ -4880,6 +4989,18 @@ export const ACOES_GENERICAS_EM_USO: Record<string, string[]> = {
   ],
   "events.edit": [
     "src/components/app-ui/Agenda.tsx"
+  ],
+  "extrato_bancario.create": [
+    "src/app-ui/finance/ExtratoBancario.tsx"
+  ],
+  "extrato_bancario.edit": [
+    "src/app-ui/finance/ExtratoBancario.tsx"
+  ],
+  "fechamento_caixa.delete": [
+    "src/app-ui/finance/FechamentoCaixa.tsx"
+  ],
+  "fechamento_caixa.edit": [
+    "src/app-ui/finance/FechamentoCaixa.tsx"
   ],
   "members.create": [
     "src/components/app-ui/AppUI.tsx"

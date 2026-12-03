@@ -949,6 +949,14 @@ export default function Cashbook() {
    */
   const [aPagarAberto, setAPagarAberto] = useState(0);
 
+  /**
+   * Saldo acumulado da igreja (Fechamento do Caixa): o que sobrou dos meses
+   * anteriores e o saldo ao fim do período. Só existe com UMA igreja escolhida —
+   * somar caixas de igrejas diferentes não é saldo de ninguém. Não altera o
+   * líquido nem os demais totais: aparece ao lado.
+   */
+  const [saldoCaixa, setSaldoCaixa] = useState<{ saldoAnterior: number; saldoFinal: number } | null>(null);
+
   // Comparativo de dízimos: quem dizimou no mês anterior (mesmo escopo) — usado
   // para detectar membros que ainda não dizimaram no período atual.
   const [prevDizimoMembers, setPrevDizimoMembers] = useState<{ member_id: string; favorecido: string }[]>([]);
@@ -1024,6 +1032,25 @@ export default function Cashbook() {
     setTruncado(truncado);
     void fetchPrevMonth();
     void fetchAPagar();
+    void fetchSaldoCaixa();
+  }
+
+  async function fetchSaldoCaixa() {
+    const churchId = selectedChurch?.id || (isChurchProfile ? storedUser.churchId : '');
+    if (!churchId) { setSaldoCaixa(null); return; }
+    try {
+      const token = localStorage.getItem('mrm_token');
+      const qs = new URLSearchParams({ churchId, de: dataInicio, ate: dataFim });
+      const res = await fetch(`${apiBase}/finance/saldos?${qs}`, {
+        cache: 'no-store',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) { setSaldoCaixa(null); return; }
+      const json = await res.json();
+      setSaldoCaixa({ saldoAnterior: Number(json?.saldoAnterior ?? 0), saldoFinal: Number(json?.saldoFinal ?? 0) });
+    } catch {
+      setSaldoCaixa(null); // sem saldo visível é melhor que saldo errado
+    }
   }
 
   /**
@@ -1630,6 +1657,17 @@ export default function Cashbook() {
                       <span className="flex items-center gap-2 text-slate-200"><span className="h-2 w-2 rounded-full bg-[#22c55e]" />Receitas <b className="text-white">R$ {fmt(totalReceita)}</b></span>
                       <span className="flex items-center gap-2 text-slate-200"><span className="h-2 w-2 rounded-full bg-[#f87171]" />Despesas <b className="text-white">R$ {fmt(totalDespesa)}</b></span>
                     </div>
+                    {saldoCaixa && (
+                      <button
+                        type="button"
+                        onClick={() => navigate('/app-ui/finance/fechamento-caixa')}
+                        title="Abrir o Fechamento do Caixa"
+                        className="flex flex-wrap gap-[18px] border-t border-slate-700 pt-3 text-left text-[13px] hover:opacity-90"
+                      >
+                        <span className="text-slate-300">Saldo anterior <b className={saldoCaixa.saldoAnterior >= 0 ? 'text-white' : 'text-[#fca5a5]'}>R$ {fmt(saldoCaixa.saldoAnterior)}</b></span>
+                        <span className="text-slate-300">Saldo acumulado <b className={saldoCaixa.saldoFinal >= 0 ? 'text-[#86efac]' : 'text-[#fca5a5]'}>R$ {fmt(saldoCaixa.saldoFinal)}</b></span>
+                      </button>
+                    )}
                   </div>
                   {cardTotais({
                     titulo: 'Dízimos',
@@ -1690,6 +1728,14 @@ export default function Cashbook() {
               corValor: liquido >= 0 ? 'text-[#86efac]' : 'text-[#fca5a5]',
               escuro: true,
               onClick: () => filtrarTipo('all'),
+            })}
+            {saldoCaixa && chipTotal({
+              rotulo: `Saldo anterior → acumulado`,
+              valor: `R$ ${fmt(saldoCaixa.saldoAnterior)} → R$ ${fmt(saldoCaixa.saldoFinal)}`,
+              icone: <Wallet className="h-4 w-4" strokeWidth={2} />,
+              tom: 'bg-[#f1f5f9] text-[#334155]',
+              corValor: saldoCaixa.saldoFinal >= 0 ? 'text-[#15803d]' : 'text-[#b91c1c]',
+              onClick: () => navigate('/app-ui/finance/fechamento-caixa'),
             })}
             {chipTotal({
               rotulo: `Receitas · ${qtdReceitas}`,

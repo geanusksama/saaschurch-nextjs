@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-11-28T02:44:22.302Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-03T03:48:07.747Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline 7e2902d083a13a9f
+-- Baseline ab03949a32cf5d2e
 
 -- Grants para os roles do Supabase
 grant usage on schema "public" to "anon";
@@ -353,6 +353,9 @@ grant delete, insert, references, select, trigger, truncate, update on table "pu
 grant delete, insert, references, select, trigger, truncate, update on table "public"."conamad_sincronizacoes" to "anon";
 grant delete, insert, references, select, trigger, truncate, update on table "public"."conamad_sincronizacoes" to "authenticated";
 grant delete, insert, references, select, trigger, truncate, update on table "public"."conamad_sincronizacoes" to "service_role";
+grant delete, insert, references, select, trigger, truncate, update on table "public"."config_impressao" to "anon";
+grant delete, insert, references, select, trigger, truncate, update on table "public"."config_impressao" to "authenticated";
+grant delete, insert, references, select, trigger, truncate, update on table "public"."config_impressao" to "service_role";
 grant delete, insert, references, select, trigger, truncate, update on table "public"."consecration_schedules" to "anon";
 grant delete, insert, references, select, trigger, truncate, update on table "public"."consecration_schedules" to "authenticated";
 grant delete, insert, references, select, trigger, truncate, update on table "public"."consecration_schedules" to "service_role";
@@ -560,6 +563,12 @@ grant delete, insert, references, select, trigger, truncate, update on table "pu
 grant delete, insert, references, select, trigger, truncate, update on table "public"."events" to "anon";
 grant delete, insert, references, select, trigger, truncate, update on table "public"."events" to "authenticated";
 grant delete, insert, references, select, trigger, truncate, update on table "public"."events" to "service_role";
+grant delete, insert, references, select, trigger, truncate, update on table "public"."extrato_importacoes" to "anon";
+grant delete, insert, references, select, trigger, truncate, update on table "public"."extrato_importacoes" to "authenticated";
+grant delete, insert, references, select, trigger, truncate, update on table "public"."extrato_importacoes" to "service_role";
+grant delete, insert, references, select, trigger, truncate, update on table "public"."extrato_itens" to "anon";
+grant delete, insert, references, select, trigger, truncate, update on table "public"."extrato_itens" to "authenticated";
+grant delete, insert, references, select, trigger, truncate, update on table "public"."extrato_itens" to "service_role";
 grant delete, insert, references, select, trigger, truncate, update on table "public"."face_detections" to "anon";
 grant delete, insert, references, select, trigger, truncate, update on table "public"."face_detections" to "authenticated";
 grant delete, insert, references, select, trigger, truncate, update on table "public"."face_detections" to "service_role";
@@ -593,6 +602,12 @@ grant delete, insert, references, select, trigger, truncate, update on table "pu
 grant delete, insert, references, select, trigger, truncate, update on table "public"."field" to "anon";
 grant delete, insert, references, select, trigger, truncate, update on table "public"."field" to "authenticated";
 grant delete, insert, references, select, trigger, truncate, update on table "public"."field" to "service_role";
+grant delete, insert, references, select, trigger, truncate, update on table "public"."financeiro_fechamentos" to "anon";
+grant delete, insert, references, select, trigger, truncate, update on table "public"."financeiro_fechamentos" to "authenticated";
+grant delete, insert, references, select, trigger, truncate, update on table "public"."financeiro_fechamentos" to "service_role";
+grant delete, insert, references, select, trigger, truncate, update on table "public"."financeiro_saldos_iniciais" to "anon";
+grant delete, insert, references, select, trigger, truncate, update on table "public"."financeiro_saldos_iniciais" to "authenticated";
+grant delete, insert, references, select, trigger, truncate, update on table "public"."financeiro_saldos_iniciais" to "service_role";
 grant delete, insert, references, select, trigger, truncate, update on table "public"."financial_accounts" to "anon";
 grant delete, insert, references, select, trigger, truncate, update on table "public"."financial_accounts" to "authenticated";
 grant delete, insert, references, select, trigger, truncate, update on table "public"."financial_accounts" to "service_role";

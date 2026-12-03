@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-11-28T02:44:22.299Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-03T03:48:07.743Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline 7e2902d083a13a9f
+-- Baseline ab03949a32cf5d2e
 
 -- DEFAULT das colunas em tabelas que ja existem.
 -- Reafirma o default de todas elas: e idempotente e cobre o caso de um
@@ -563,6 +563,29 @@ alter table "public"."conamad_ministros" alter column "sincronizado_em" set defa
 alter table "public"."conamad_ministros" alter column "jubilado" set default false;
 alter table "public"."conamad_sincronizacoes" alter column "id" set default gen_random_uuid();
 alter table "public"."conamad_sincronizacoes" alter column "criado_em" set default CURRENT_TIMESTAMP;
+alter table "public"."config_impressao" alter column "id" set default gen_random_uuid();
+alter table "public"."config_impressao" alter column "papel" set default 'A4'::character varying;
+alter table "public"."config_impressao" alter column "papel_largura_mm" set default 210;
+alter table "public"."config_impressao" alter column "orientacao" set default 'portrait'::character varying;
+alter table "public"."config_impressao" alter column "margem_superior_mm" set default 10;
+alter table "public"."config_impressao" alter column "margem_inferior_mm" set default 10;
+alter table "public"."config_impressao" alter column "margem_esquerda_mm" set default 10;
+alter table "public"."config_impressao" alter column "margem_direita_mm" set default 10;
+alter table "public"."config_impressao" alter column "deslocamento_x_mm" set default 0;
+alter table "public"."config_impressao" alter column "deslocamento_y_mm" set default 0;
+alter table "public"."config_impressao" alter column "escala" set default 100;
+alter table "public"."config_impressao" alter column "fonte_tamanho_pt" set default 10;
+alter table "public"."config_impressao" alter column "colunas" set default 1;
+alter table "public"."config_impressao" alter column "linhas" set default 1;
+alter table "public"."config_impressao" alter column "espaco_horizontal_mm" set default 0;
+alter table "public"."config_impressao" alter column "espaco_vertical_mm" set default 0;
+alter table "public"."config_impressao" alter column "frente_verso" set default 'MESMA_FOLHA'::character varying;
+alter table "public"."config_impressao" alter column "vias" set default 1;
+alter table "public"."config_impressao" alter column "mostrar_bordas_corte" set default false;
+alter table "public"."config_impressao" alter column "is_default" set default false;
+alter table "public"."config_impressao" alter column "ativo" set default true;
+alter table "public"."config_impressao" alter column "created_at" set default now();
+alter table "public"."config_impressao" alter column "updated_at" set default now();
 alter table "public"."consecration_schedules" alter column "id" set default gen_random_uuid();
 alter table "public"."consecration_schedules" alter column "is_active" set default true;
 alter table "public"."consecration_schedules" alter column "created_at" set default now();
@@ -909,6 +932,15 @@ alter table "public"."events" alter column "status" set default 'scheduled'::cha
 alter table "public"."events" alter column "is_public" set default true;
 alter table "public"."events" alter column "is_recurring" set default false;
 alter table "public"."events" alter column "created_at" set default CURRENT_TIMESTAMP;
+alter table "public"."extrato_importacoes" alter column "id" set default gen_random_uuid();
+alter table "public"."extrato_importacoes" alter column "qtd_itens" set default 0;
+alter table "public"."extrato_importacoes" alter column "qtd_duplicados" set default 0;
+alter table "public"."extrato_importacoes" alter column "total_creditos" set default 0;
+alter table "public"."extrato_importacoes" alter column "total_debitos" set default 0;
+alter table "public"."extrato_importacoes" alter column "created_at" set default now();
+alter table "public"."extrato_itens" alter column "id" set default gen_random_uuid();
+alter table "public"."extrato_itens" alter column "situacao" set default 'PENDENTE'::character varying;
+alter table "public"."extrato_itens" alter column "created_at" set default now();
 alter table "public"."face_detections" alter column "created_at" set default '2026-06-16 01:24:59.472137+00'::timestamp with time zone;
 alter table "public"."face_enrollment_jobs" alter column "id" set default gen_random_uuid();
 alter table "public"."face_enrollment_jobs" alter column "status" set default 'pending'::character varying;
@@ -951,6 +983,14 @@ alter table "public"."feed_stories" alter column "created_at" set default now();
 alter table "public"."field" alter column "created_at" set default CURRENT_TIMESTAMP;
 alter table "public"."field" alter column "password" set default ''::character varying;
 alter table "public"."field" alter column "id" set default gen_random_uuid();
+alter table "public"."financeiro_fechamentos" alter column "id" set default gen_random_uuid();
+alter table "public"."financeiro_fechamentos" alter column "situacao" set default 'FECHADO'::character varying;
+alter table "public"."financeiro_fechamentos" alter column "fechado_em" set default now();
+alter table "public"."financeiro_fechamentos" alter column "created_at" set default now();
+alter table "public"."financeiro_fechamentos" alter column "updated_at" set default now();
+alter table "public"."financeiro_saldos_iniciais" alter column "id" set default gen_random_uuid();
+alter table "public"."financeiro_saldos_iniciais" alter column "created_at" set default now();
+alter table "public"."financeiro_saldos_iniciais" alter column "updated_at" set default now();
 alter table "public"."financial_accounts" alter column "initial_balance" set default 0;
 alter table "public"."financial_accounts" alter column "current_balance" set default 0;
 alter table "public"."financial_accounts" alter column "is_active" set default true;

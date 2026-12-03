@@ -1,3 +1,4 @@
+import { carregarPerfilImpressao, cssDocumentoPerfil } from '../../lib/impressao/perfilCliente';
 import { useState, useRef, useEffect } from 'react';
 import { X, Printer, Download, Camera, Image as ImageIcon, MessageSquare, ZoomIn, ZoomOut, RotateCw, Trash2, Share2 } from 'lucide-react';
 import { supabase } from '../../lib/supabaseClient';
@@ -292,6 +293,62 @@ export async function printRecibo(row: ReciboRow, incluirComprovante: boolean, f
   const formaPg = row.forma_pg || 'DINHEIRO';
   const ident = identificacaoRecibo(row);
   const churchName = row.churches?.name || '';
+
+  // Abre a janela antes de buscar o perfil: aberta depois de um await, o
+  // navegador bloqueia como pop-up.
+  const printWindow = window.open('', '_blank', 'width=800,height=600');
+  if (!printWindow) return;
+  // Perfil RECIBO de Financeiro → Config. de Impressão (papel, bobina térmica,
+  // margens, calibração, escala, vias). Sem perfil, sai como sempre saiu.
+  const perfil = await carregarPerfilImpressao('RECIBO');
+  const conteudo = `  <p class="org">ADCampinas</p>
+  <p class="church">${churchName}</p>
+  <p class="title">RECIBO</p>
+  <p class="subtitle">${row.rol ? 'ROL ' + row.rol + ' - ' : ''}${row.favorecido || ''}</p>
+  <hr>
+  <p class="info">Operação: ${ident.rotulo}</p>
+  <p class="info">Referência: ${row.referencia || ''} | <span class="tipo-${row.tipo.toLowerCase()}">${row.tipo}</span></p>
+  ${row.obs ? `<p class="info" style="margin-top:4px;padding:4px 6px;background:#f8f9fa;border-left:3px solid #999;"><strong>Obs:</strong> ${row.obs}</p>` : ''}
+  <hr>
+  <table>
+    <thead>
+      <tr>
+        <th>REF/DATA</th>
+        <th>CONTA - CATEGORIA</th>
+        <th>FORMA PAGTO</th>
+        <th style="text-align:right">VALOR</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>${dataFmt}</td>
+        <td>${row.plano_de_conta || row.categoria || ''} - ${row.tipo}</td>
+        <td>${formaPg}</td>
+        <td style="text-align:right">R$ ${fmt(valorNum)}</td>
+      </tr>
+    </tbody>
+  </table>
+  <hr>
+  <div class="totals">
+    <div class="t-row"><span>${formaPg}:</span><span>R$ ${fmt(valorNum)}</span></div>
+    <div class="t-row t-big"><span>Total geral:</span><span>R$ ${fmt(valorNum)}</span></div>
+  </div>
+  <p class="extenso">VALOR TOTAL POR EXTENSO: ${extenso}</p>
+  <div class="footer">
+    <p>Lançado por: ${userName}</p>
+    <p>Emitido em: ${agora}</p>
+  </div>
+  ${incluirComprovante && foto ? `
+  <div class="comp-section">
+    <hr>
+    <p class="comp-title">COMPROVANTE ANEXADO</p>
+    <img class="comp-img" src="${foto}" alt="Comprovante" />
+  </div>` : ''}
+`;
+  const vias = perfil ? Math.max(1, Math.min(5, perfil.vias || 1)) : 1;
+  const conteudoVias = perfil
+    ? Array.from({ length: vias }, () => `<div class="via">${conteudo}</div>`).join('\n')
+    : conteudo;
   const html = `<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -337,6 +394,7 @@ export async function printRecibo(row: ReciboRow, incluirComprovante: boolean, f
       * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       .action-bar { display:none !important; }
     }
+    ${perfil ? cssDocumentoPerfil(perfil) : ''}
   </style>
 </head>
 <body>
@@ -346,54 +404,11 @@ export async function printRecibo(row: ReciboRow, incluirComprovante: boolean, f
     </Permissao>
     <button class="btn-close" onclick="window.close()">&#10005; Fechar</button>
   </div>
-  <p class="org">ADCampinas</p>
-  <p class="church">${churchName}</p>
-  <p class="title">RECIBO</p>
-  <p class="subtitle">${row.rol ? 'ROL ' + row.rol + ' - ' : ''}${row.favorecido || ''}</p>
-  <hr>
-  <p class="info">Operação: ${ident.rotulo}</p>
-  <p class="info">Referência: ${row.referencia || ''} | <span class="tipo-${row.tipo.toLowerCase()}">${row.tipo}</span></p>
-  ${row.obs ? `<p class="info" style="margin-top:4px;padding:4px 6px;background:#f8f9fa;border-left:3px solid #999;"><strong>Obs:</strong> ${row.obs}</p>` : ''}
-  <hr>
-  <table>
-    <thead>
-      <tr>
-        <th>REF/DATA</th>
-        <th>CONTA - CATEGORIA</th>
-        <th>FORMA PAGTO</th>
-        <th style="text-align:right">VALOR</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td>${dataFmt}</td>
-        <td>${row.plano_de_conta || row.categoria || ''} - ${row.tipo}</td>
-        <td>${formaPg}</td>
-        <td style="text-align:right">R$ ${fmt(valorNum)}</td>
-      </tr>
-    </tbody>
-  </table>
-  <hr>
-  <div class="totals">
-    <div class="t-row"><span>${formaPg}:</span><span>R$ ${fmt(valorNum)}</span></div>
-    <div class="t-row t-big"><span>Total geral:</span><span>R$ ${fmt(valorNum)}</span></div>
-  </div>
-  <p class="extenso">VALOR TOTAL POR EXTENSO: ${extenso}</p>
-  <div class="footer">
-    <p>Lançado por: ${userName}</p>
-    <p>Emitido em: ${agora}</p>
-  </div>
-  ${incluirComprovante && foto ? `
-  <div class="comp-section">
-    <hr>
-    <p class="comp-title">COMPROVANTE ANEXADO</p>
-    <img class="comp-img" src="${foto}" alt="Comprovante" />
-  </div>` : ''}
+${conteudoVias}
 </body>
 </html>`;
 
-  const printWindow = window.open('', '_blank', 'width=800,height=600');
-  if (!printWindow) return;
+  if (printWindow.closed) return;
   printWindow.document.open();
   printWindow.document.write(html);
   printWindow.document.close();

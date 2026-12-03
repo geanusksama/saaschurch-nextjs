@@ -63,6 +63,9 @@ import SantanderPage from "../app-ui/finance/SantanderPage";
 import Diretoria from "../app-ui/finance/Diretoria";
 import ContasPagar from "../app-ui/finance/ContasPagar";
 import DizimoBlocos from "../app-ui/finance/DizimoBlocos";
+import FechamentoCaixa from "../app-ui/finance/FechamentoCaixa";
+import ExtratoBancario from "../app-ui/finance/ExtratoBancario";
+import ConfigImpressao from "../app-ui/finance/ConfigImpressao";
 import { Events } from "../components/app-ui/Events";
 import { Communication } from "../components/app-ui/Communication";
 import WhatsAppInbox from "../app-ui/communication/WhatsAppInbox";
@@ -562,6 +565,9 @@ export const router = createBrowserRouter([
       { path: "finance/diretoria", Component: Diretoria },
       { path: "finance/contas-a-pagar", Component: ContasPagar },
       { path: "finance/blocos-numeracao", Component: DizimoBlocos },
+      { path: "finance/fechamento-caixa", Component: FechamentoCaixa },
+      { path: "finance/extrato-bancario", Component: ExtratoBancario },
+      { path: "finance/config-impressao", Component: ConfigImpressao },
       { path: "finance/santander", Component: SantanderPage },
       { path: "finance/assistentes", Component: AiAssistants },
       { path: "finance/income/new", Component: LancamentoNew },

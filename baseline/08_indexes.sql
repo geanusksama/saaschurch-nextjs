@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-11-28T02:44:22.301Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-03T03:48:07.745Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline 7e2902d083a13a9f
+-- Baseline ab03949a32cf5d2e
 
 -- Indexes (exceto os criados por constraints)
 CREATE INDEX IF NOT EXISTS app_events_campo_id_status_idx ON public.app_events USING btree (campo_id, status);
@@ -129,6 +129,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS conamad_ministros_campo_id_matricula_key ON pu
 CREATE INDEX IF NOT EXISTS conamad_ministros_campo_id_situacao_idx ON public.conamad_ministros USING btree (campo_id, situacao);
 CREATE INDEX IF NOT EXISTS conamad_ministros_member_id_idx ON public.conamad_ministros USING btree (member_id);
 CREATE INDEX IF NOT EXISTS conamad_sincronizacoes_campo_id_criado_em_idx ON public.conamad_sincronizacoes USING btree (campo_id, criado_em);
+CREATE INDEX IF NOT EXISTS config_impressao_campo_tipo_idx ON public.config_impressao USING btree (campo_id, tipo);
 CREATE UNIQUE INDEX IF NOT EXISTS consecration_schedules_church_date_key ON public.consecration_schedules USING btree (church_id, scheduled_date);
 CREATE INDEX IF NOT EXISTS contabilidade_acessos_campo_idx ON public.contabilidade_acessos USING btree (campo);
 CREATE UNIQUE INDEX IF NOT EXISTS contabilidade_acessos_telefone_key ON public.contabilidade_acessos USING btree (telefone);
@@ -209,6 +210,11 @@ CREATE UNIQUE INDEX IF NOT EXISTS event_attendance_event_id_member_id_key ON pub
 CREATE INDEX IF NOT EXISTS events_campo_id_idx ON public.events USING btree (campo_id);
 CREATE INDEX IF NOT EXISTS events_church_id_idx ON public.events USING btree (church_id);
 CREATE INDEX IF NOT EXISTS events_regional_id_idx ON public.events USING btree (regional_id);
+CREATE INDEX IF NOT EXISTS extrato_importacoes_church_id_idx ON public.extrato_importacoes USING btree (church_id);
+CREATE UNIQUE INDEX IF NOT EXISTS extrato_itens_church_chave_key ON public.extrato_itens USING btree (church_id, chave);
+CREATE INDEX IF NOT EXISTS extrato_itens_church_situacao_data_idx ON public.extrato_itens USING btree (church_id, situacao, data);
+CREATE INDEX IF NOT EXISTS extrato_itens_importacao_id_idx ON public.extrato_itens USING btree (importacao_id);
+CREATE UNIQUE INDEX IF NOT EXISTS extrato_itens_livro_caixa_id_key ON public.extrato_itens USING btree (livro_caixa_id) WHERE (livro_caixa_id IS NOT NULL);
 CREATE INDEX IF NOT EXISTS face_enrollment_jobs_batch_idx ON public.face_enrollment_jobs USING btree (batch_id);
 CREATE INDEX IF NOT EXISTS face_enrollment_jobs_member_idx ON public.face_enrollment_jobs USING btree (member_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS face_enrollment_jobs_pending_idx ON public.face_enrollment_jobs USING btree (device_id, status) WHERE ((status)::text = ANY ((ARRAY['pending'::character varying, 'needs_approval'::character varying])::text[]));
@@ -223,6 +229,8 @@ CREATE INDEX IF NOT EXISTS faceid_devices_secondary_church_idx ON public.faceid_
 CREATE INDEX IF NOT EXISTS faceid_devices_sede_idx ON public.faceid_devices USING btree (is_sede) WHERE (is_sede = true);
 CREATE UNIQUE INDEX IF NOT EXISTS faceid_devices_uid_key ON public.faceid_devices USING btree (device_uid) WHERE (device_uid IS NOT NULL);
 CREATE UNIQUE INDEX IF NOT EXISTS field_legacy_id_key ON public.field USING btree (legacy_id);
+CREATE UNIQUE INDEX IF NOT EXISTS financeiro_fechamentos_church_ano_mes_key ON public.financeiro_fechamentos USING btree (church_id, ano, mes);
+CREATE INDEX IF NOT EXISTS financeiro_saldos_iniciais_church_id_idx ON public.financeiro_saldos_iniciais USING btree (church_id);
 CREATE UNIQUE INDEX IF NOT EXISTS forma_pagamento_legacy_id_idx ON public.forma_pagamento USING btree (legacy_id) WHERE (legacy_id IS NOT NULL);
 CREATE INDEX IF NOT EXISTS funcoes_igreja_church_id_function_id_idx ON public.church_function_history USING btree (church_id, legacy_function_id);
 CREATE INDEX IF NOT EXISTS funcoes_igreja_member_id_idx ON public.church_function_history USING btree (member_id);

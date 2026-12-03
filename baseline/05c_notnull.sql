@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-11-28T02:44:22.298Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-03T03:48:07.743Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline 7e2902d083a13a9f
+-- Baseline ab03949a32cf5d2e
 
 -- NOT NULL das colunas sem default.
 -- Falha esperada quando a tabela ja tem linhas com valor nulo:
@@ -400,6 +400,8 @@ alter table "public"."conamad_ministros" alter column "matricula" set not null;
 alter table "public"."conamad_ministros" alter column "nome" set not null;
 alter table "public"."conamad_sincronizacoes" alter column "campo_id" set not null;
 alter table "public"."conamad_sincronizacoes" alter column "origem" set not null;
+alter table "public"."config_impressao" alter column "tipo" set not null;
+alter table "public"."config_impressao" alter column "nome" set not null;
 alter table "public"."consecration_schedules" alter column "church_id" set not null;
 alter table "public"."consecration_schedules" alter column "scheduled_date" set not null;
 alter table "public"."contabilidade_acessos" alter column "nome" set not null;
@@ -601,6 +603,14 @@ alter table "public"."events" alter column "title" set not null;
 alter table "public"."events" alter column "start_datetime" set not null;
 alter table "public"."events" alter column "end_datetime" set not null;
 alter table "public"."events" alter column "updated_at" set not null;
+alter table "public"."extrato_importacoes" alter column "church_id" set not null;
+alter table "public"."extrato_importacoes" alter column "formato" set not null;
+alter table "public"."extrato_itens" alter column "importacao_id" set not null;
+alter table "public"."extrato_itens" alter column "church_id" set not null;
+alter table "public"."extrato_itens" alter column "data" set not null;
+alter table "public"."extrato_itens" alter column "valor" set not null;
+alter table "public"."extrato_itens" alter column "tipo" set not null;
+alter table "public"."extrato_itens" alter column "chave" set not null;
 alter table "public"."face_detections" alter column "id" set not null;
 alter table "public"."face_detections" alter column "session_id" set not null;
 alter table "public"."face_detections" alter column "camera_id" set not null;
@@ -633,6 +643,16 @@ alter table "public"."feed_posts" alter column "content" set not null;
 alter table "public"."feed_stories" alter column "campo_id" set not null;
 alter table "public"."feed_stories" alter column "title" set not null;
 alter table "public"."feed_stories" alter column "media_url" set not null;
+alter table "public"."financeiro_fechamentos" alter column "church_id" set not null;
+alter table "public"."financeiro_fechamentos" alter column "ano" set not null;
+alter table "public"."financeiro_fechamentos" alter column "mes" set not null;
+alter table "public"."financeiro_fechamentos" alter column "saldo_anterior" set not null;
+alter table "public"."financeiro_fechamentos" alter column "receitas" set not null;
+alter table "public"."financeiro_fechamentos" alter column "despesas" set not null;
+alter table "public"."financeiro_fechamentos" alter column "saldo_final" set not null;
+alter table "public"."financeiro_saldos_iniciais" alter column "church_id" set not null;
+alter table "public"."financeiro_saldos_iniciais" alter column "data_saldo" set not null;
+alter table "public"."financeiro_saldos_iniciais" alter column "valor" set not null;
 alter table "public"."financial_accounts" alter column "id" set not null;
 alter table "public"."financial_accounts" alter column "church_id" set not null;
 alter table "public"."financial_accounts" alter column "name" set not null;

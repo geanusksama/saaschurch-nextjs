@@ -83,7 +83,7 @@ import {
   ListChecks as ListChecksIcon,
   Landmark,
 } from 'lucide-react';
-import { BadgeCheck, House, HeartHandshake, Boxes, CalendarDays, Settings2, BookOpenText, UsersRound, Activity, Images, ScanFace } from 'lucide-react';
+import { BadgeCheck, CalendarCheck, FileUp, Printer, House, HeartHandshake, Boxes, CalendarDays, Settings2, BookOpenText, UsersRound, Activity, Images, ScanFace } from 'lucide-react';
 import { PixIcon } from '../icons/PixIcon';
 import { InstagramIcon } from '../icons/InstagramIcon';
 
@@ -245,6 +245,9 @@ function getFriendlyScreenName(path: string): string {
   if (p === "/app-ui/finance/lancamento/new") return "Novo Lançamento Financeiro";
   if (p === "/app-ui/finance/contas-a-pagar") return "Contas a Pagar";
   if (p === "/app-ui/finance/blocos-numeracao") return "Blocos de Numeração";
+  if (p === "/app-ui/finance/fechamento-caixa") return "Fechamento do Caixa";
+  if (p === "/app-ui/finance/extrato-bancario") return "Extrato Bancário";
+  if (p === "/app-ui/finance/config-impressao") return "Configuração de Impressão";
   if (p === "/app-ui/finance/cash-flow") return "Fluxo de Caixa";
   if (p === "/app-ui/finance/santander") return "Banco / Santander";
   if (p === "/app-ui/finance/diretoria") return "Painel Diretoria";
@@ -330,6 +333,9 @@ export const appNavigation: NavigationSection[] = [
       { name: 'Contas a Pagar',   path: '/app-ui/finance/contas-a-pagar', icon: Receipt,         permKey: 'contas_pagar' },
       { name: 'Blocos de Numeração', path: '/app-ui/finance/blocos-numeracao', icon: Hash,       permKey: 'dizimo_blocos' },
       { name: 'Fluxo de Caixa',   path: '/app-ui/finance/cash-flow',      icon: Wallet,          permKey: 'cash_flow' },
+      { name: 'Fechamento do Caixa', path: '/app-ui/finance/fechamento-caixa', icon: CalendarCheck, permKey: 'fechamento_caixa' },
+      { name: 'Extrato Bancário', path: '/app-ui/finance/extrato-bancario', icon: FileUp,       permKey: 'extrato_bancario' },
+      { name: 'Config. de Impressão', path: '/app-ui/finance/config-impressao', icon: Printer,   permKey: 'config_impressao' },
       { name: 'Banco / Santander',path: '/app-ui/finance/santander',      icon: SantanderIcon,   permKey: 'santander_view', hiddenFromMenu: true }, // fora do menu a pedido do dono (02/11/2026)
       { name: 'Planilhas',        path: '/app-ui/crm/spreadsheet',        icon: FileSpreadsheet, permKey: 'spreadsheets' },
       { name: 'Diretoria',        path: '/app-ui/finance/diretoria',       icon: BarChart3,       permKey: 'finance_executive' },

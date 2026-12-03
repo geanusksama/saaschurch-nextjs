@@ -6,6 +6,7 @@ import {
   Edit2,
   Eye,
   Image,
+  LayoutTemplate,
   Loader2,
   Plus,
   Trash2,
@@ -15,6 +16,7 @@ import {
 import { apiBase } from "../../lib/apiBase";
 import { usePermissions } from "../../lib/usePermissions";
 import { Permissao } from '../../lib/permissoes/Permissao';
+import { LayoutCarteirinhaModal } from './LayoutCarteirinhaModal';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface CredentialModel {
@@ -32,6 +34,9 @@ interface CredentialModel {
   linhaporpg?: number | null;
   colunaporpg?: number | null;
   validademeses?: number | null;
+  layout_frente?: unknown;
+  layout_verso?: unknown;
+  config_impressao_id?: string | null;
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -71,6 +76,7 @@ export default function ModelosCredencial() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<CredentialModel | null>(null);
   const [previewModel, setPreviewModel] = useState<CredentialModel | null>(null);
+  const [layoutModel, setLayoutModel] = useState<CredentialModel | null>(null);
   const [zoomUrl, setZoomUrl] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<CredentialModel | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -254,6 +260,13 @@ export default function ModelosCredencial() {
                           </button>
                         </Permissao>
                       ) : null}
+                      {canEdit("credential_models") ? (
+                        <Permissao chave="credential_models.modelos_credencial.layout" rotulo="Layout de impressão — Modelos Credencial" herda="credential_models.edit">
+                          <button onClick={() => setLayoutModel(m)} className="p-1.5 rounded hover:bg-slate-100 text-slate-500 hover:text-emerald-600" title="Layout de impressão (onde cada dado sai no cartão)">
+                            <LayoutTemplate size={15} />
+                          </button>
+                        </Permissao>
+                      ) : null}
                       {canDelete("credential_models") ? (
                         <Permissao chave="credential_models.modelos_credencial.excluir" rotulo="Excluir — Modelos Credencial" herda="credential_models.delete">
                           <button onClick={() => setDeleteTarget(m)} className="p-1.5 rounded hover:bg-slate-100 text-slate-500 hover:text-red-600" title="Excluir">
@@ -306,6 +319,14 @@ export default function ModelosCredencial() {
       )}
 
       {/* ── PREVIEW MODAL ───────────────────────────────────────────────────── */}
+      {layoutModel && (
+        <LayoutCarteirinhaModal
+          modelo={layoutModel}
+          onClose={() => setLayoutModel(null)}
+          onSaved={() => { setLayoutModel(null); showToast(true, "Layout de impressão salvo."); load(); }}
+        />
+      )}
+
       {previewModel && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
           <div className="bg-white rounded-xl shadow-xl w-full max-w-lg mx-4 p-6 space-y-4">
