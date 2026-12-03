@@ -25,7 +25,32 @@ export type Previa = {
   avisos: string[]; ignoradas: Array<{ linha: number; texto: string; motivo: string }>; semConta: boolean; itens: ItemPrevia[];
 };
 type Acao = 'conciliar' | 'lancar' | 'importar';
-type Linha = ItemPrevia & { marcado: boolean; acao: Acao; plano: string; planoDaIa: boolean; editado: boolean; ia: string[] };
+type Linha = ItemPrevia & { marcado: boolean; acao: Acao; plano: string; planoDaIa: boolean; editado: boolean; ia: string[]; forma: string };
+
+/**
+ * Forma de pagamento pelo histórico do banco ("PIX RECEBIDO" → PIX, "TED" →
+ * transferência, "TARIFA" → débito em conta...). Só devolve uma forma que
+ * exista no cadastro da igreja; sem reconhecer, vale a forma padrão do rodapé.
+ */
+const REGRAS_FORMA: Array<[RegExp, RegExp]> = [
+  [/\bPIX\b/i, /PIX/i],
+  [/\b(TED|DOC|TRANSF|TRANSFER[EÊ]NCIA)\b/i, /TED|DOC|TRANSF/i],
+  [/\bBOLETO|PAGTO? (DE )?T[IÍ]TULO|PAG(AMENTO)? BOLETO/i, /BOLETO/i],
+  [/CART[AÃ]O.*CR[EÉ]D|CR[EÉ]D.*CART[AÃ]O|\bVISA\b|MASTERCARD/i, /CART[AÃ]O DE CR[EÉ]DITO|CR[EÉ]DITO/i],
+  [/CART[AÃ]O.*D[EÉ]B|D[EÉ]B.*CART[AÃ]O|\bELO\b|MAESTRO|REDESHOP/i, /CART[AÃ]O DE D[EÉ]BITO/i],
+  [/TARIFA|\bTAR\b|PACOTE|\bIOF\b|JUROS|MANUT|ANUIDADE|D[EÉ]B(ITO)? AUT/i, /D[EÉ]BITO (EM CONTA|AUTOM)/i],
+  [/CHEQUE|\bCHQ\b|COMPENSA/i, /CHEQUE/i],
+  [/DEP[OÓ]SITO|\bDEP\b/i, /DEP[OÓ]SITO/i],
+  [/CARTEIRA DIGITAL|PICPAY|MERCADO ?PAGO|PAGBANK|PAGSEGURO/i, /CARTEIRA DIGITAL/i],
+];
+export function formaPeloHistorico(historico: string, formas: string[]): string {
+  for (const [h, f] of REGRAS_FORMA) {
+    if (!h.test(historico)) continue;
+    const achada = formas.find((x) => f.test(x));
+    if (achada) return achada;
+  }
+  return '';
+}
 type Filtro = 'todos' | 'novos' | 'livro' | 'outra' | 'importados' | 'alerta';
 type EstadoIa = { fase: 'carregando' | 'ok' | 'indisponivel'; motivo?: string };
 
@@ -51,6 +76,7 @@ function linhasDe(previa: Previa, pode: Pode, anteriores?: Linha[]): Linha[] {
       planoDaIa: antes?.planoDaIa ?? false,
       editado: false,
       ia: antes?.ia ?? [],
+      forma: antes?.forma ?? '',
     };
   });
 }
@@ -128,6 +154,8 @@ export function ExtratoPreviaModal({ churchId, contas, bancoInicial, previaInici
   const lancarSemPlano = linhas.filter((l) => l.marcado && l.acao === 'lancar' && !l.plano).length;
   const situacao = (l: Linha): Filtro => (l.jaImportado ? 'importados' : l.par ? 'livro' : l.parOutraConta ? 'outra' : 'novos');
   const filtradas = linhas.filter((l) => filtro === 'todos' || (filtro === 'alerta' ? l.alertas.length > 0 || l.ia.length > 0 : situacao(l) === filtro));
+  const formaAuto = (l: Linha) => formaPeloHistorico(l.historico, formas);
+  const formaDe = (l: Linha) => l.forma || formaAuto(l) || formaPg;
   const totalPaginas = Math.max(1, Math.ceil(filtradas.length / POR_PAGINA));
   const visiveis = filtradas.slice(pagina * POR_PAGINA, (pagina + 1) * POR_PAGINA);
   const vaiFazer = {
@@ -175,10 +203,11 @@ export function ExtratoPreviaModal({ churchId, contas, bancoInicial, previaInici
       }
 
       // Um "lançar" por plano de contas (a rota recebe um plano de entradas e um de saídas).
-      const grupos = new Map<string, { tipo: 'C' | 'D'; plano: string; ids: string[] }>();
+      const grupos = new Map<string, { tipo: 'C' | 'D'; plano: string; forma: string; ids: string[] }>();
       for (const x of comId.filter((y) => y.l.acao === 'lancar' && y.l.plano)) {
-        const k = `${x.l.tipo}|${x.l.plano}`;
-        if (!grupos.has(k)) grupos.set(k, { tipo: x.l.tipo, plano: x.l.plano, ids: [] });
+        const forma = formaDe(x.l);
+        const k = `${x.l.tipo}|${x.l.plano}|${forma}`;
+        if (!grupos.has(k)) grupos.set(k, { tipo: x.l.tipo, plano: x.l.plano, forma, ids: [] });
         grupos.get(k)!.ids.push(x.id);
       }
       // Um plano que falha (caixa fechado, plano inválido) não impede os outros.
@@ -188,7 +217,7 @@ export function ExtratoPreviaModal({ churchId, contas, bancoInicial, previaInici
         try {
           const r = await apiFin<{ lancados: number }>('/finance/extrato/acao', {
             method: 'POST',
-            body: JSON.stringify({ churchId, acao: 'lancar', itemIds: g.ids, formaPg, ...(g.tipo === 'C' ? { planoReceita: g.plano } : { planoDespesa: g.plano }) }),
+            body: JSON.stringify({ churchId, acao: 'lancar', itemIds: g.ids, formaPg: g.forma, ...(g.tipo === 'C' ? { planoReceita: g.plano } : { planoDespesa: g.plano }) }),
           });
           lancados += r.lancados ?? 0;
         } catch (e) {
@@ -237,7 +266,7 @@ export function ExtratoPreviaModal({ churchId, contas, bancoInicial, previaInici
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <h3 className="text-base font-bold">Conferir antes de importar</h3>
-              <p className="text-xs text-slate-500">{previa.arquivoNome} · {dataBr(previa.dataInicial)} a {dataBr(previa.dataFinal)}{previa.saldoFinal != null ? ` · saldo final ${brl(previa.saldoFinal)}` : ''} · nada foi gravado ainda</p>
+              <p className="text-xs text-slate-500">{previa.arquivoNome} · {dataBr(previa.dataInicial)} a {dataBr(previa.dataFinal)}{previa.saldoFinal != null ? ` · saldo final ${brl(previa.saldoFinal)}` : ''} · nada foi gravado ainda — só grava ao clicar em Gravar no sistema</p>
             </div>
             <button type="button" data-sem-permissao="fechar prévia" onClick={onFechar} disabled={gravando} className="rounded p-1 hover:bg-slate-100 dark:hover:bg-slate-700"><X className="h-4 w-4" /></button>
           </div>
@@ -250,7 +279,7 @@ export function ExtratoPreviaModal({ churchId, contas, bancoInicial, previaInici
               </select>
             ) : (
               <>
-                <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300"><AlertTriangle className="h-3.5 w-3.5" /> nenhuma conta bancária (Conta Corrente, Poupança ou Aplicação) cadastrada — o Caixa (espécie) não tem extrato. Dá para conferir, mas não para confirmar.</span>
+                <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300"><AlertTriangle className="h-3.5 w-3.5" /> nenhuma conta bancária (Conta Corrente, Poupança ou Aplicação) cadastrada — o Caixa (espécie) não tem extrato. Dá para conferir, mas não para gravar.</span>
                 <button type="button" data-sem-permissao="abre Configurações → Bancos em outra aba (a tela de Bancos tem a própria permissão)"
                   onClick={() => window.open('/app-ui/config/bancos', '_blank')}
                   className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2 py-1 font-semibold hover:bg-slate-50 dark:border-slate-600 dark:hover:bg-slate-700">
@@ -314,7 +343,9 @@ export function ExtratoPreviaModal({ churchId, contas, bancoInicial, previaInici
                         <td className="whitespace-nowrap px-2 py-2 align-top tabular-nums">{dataBr(l.data)}</td>
                         <td className="px-2 py-2 align-top">
                           <div className="max-w-[340px] truncate font-medium text-slate-800 dark:text-slate-100" title={l.historico}>{l.historico}</div>
-                          {l.par && <div className="max-w-[340px] truncate text-[11px] text-slate-400" title={`${l.par.plano || ''} ${l.par.favorecido || ''}`}>lançado em {dataBr(l.par.data)} · {l.par.plano || 'sem plano'}</div>}
+                          {l.documento && <div className="text-[11px] text-slate-400">Doc. {l.documento}</div>}
+                          {l.par && <div className="max-w-[340px] truncate text-[11px] text-slate-400" title={`${l.par.plano || ''} ${l.par.favorecido || ''}`}>lançado em {dataBr(l.par.data)} · {l.par.plano || 'sem plano'}{l.par.favorecido ? ` · ${l.par.favorecido}` : ''}</div>}
+                          {l.parOutraConta && !l.par && <div className="max-w-[340px] truncate text-[11px] text-amber-600" title={`${l.parOutraConta.plano || ''} ${l.parOutraConta.favorecido || ''}`}>lançado em {dataBr(l.parOutraConta.data)} na conta {l.parOutraConta.conta || 'sem nome'} · {l.parOutraConta.plano || 'sem plano'}</div>}
                           {l.editado && <div className="text-[11px] font-semibold text-sky-700">alterado — clique em Conferir de novo</div>}
                         </td>
                         <td className={`whitespace-nowrap px-2 py-2 text-right align-top font-semibold tabular-nums ${l.tipo === 'C' ? 'text-[#15803d] dark:text-[#4ade80]' : 'text-[#b91c1c] dark:text-[#f87171]'}`}>
@@ -338,6 +369,14 @@ export function ExtratoPreviaModal({ churchId, contas, bancoInicial, previaInici
                                 </select>
                               )}
                               {l.acao === 'lancar' && l.planoDaIa && <Sparkles className="h-3.5 w-3.5 text-violet-500" aria-label="sugerido pela IA" />}
+                              {l.acao === 'lancar' && (
+                                <select disabled={desab} value={l.forma} onChange={(e) => alterar(l.indice, { forma: e.target.value })}
+                                  title={l.forma ? 'Forma escolhida nesta linha' : formaAuto(l) ? 'Reconhecida pelo histórico do banco' : 'Forma padrão do rodapé'}
+                                  className={`${campo} max-w-[170px]`}>
+                                  <option value="">{formaAuto(l) ? `${formaAuto(l)} (pelo histórico)` : formaPg ? `${formaPg} (padrão)` : 'Forma…'}</option>
+                                  {formas.map((f) => <option key={f} value={f}>{f}</option>)}
+                                </select>
+                              )}
                             </div>
                           )}
                         </td>
@@ -349,7 +388,7 @@ export function ExtratoPreviaModal({ churchId, contas, bancoInicial, previaInici
                             </button>
                           )}
                           {!l.jaImportado && (
-                            <button type="button" data-sem-permissao="editar linha da prévia (só na tela)" onClick={() => alternar(l.indice)} title="Corrigir data, histórico ou valor"
+                            <button type="button" data-sem-permissao="editar linha da prévia (só na tela)" onClick={() => alternar(l.indice)} title="Ver detalhes e corrigir data, histórico ou valor"
                               className={`inline-flex rounded-md p-1 hover:bg-slate-100 dark:hover:bg-slate-700 ${aberta ? 'bg-slate-100 dark:bg-slate-700' : ''}`}>
                               <Pencil className="h-3.5 w-3.5 text-slate-500" />
                             </button>
@@ -360,6 +399,18 @@ export function ExtratoPreviaModal({ churchId, contas, bancoInicial, previaInici
                         <tr className="bg-slate-50/80 dark:bg-slate-900/30">
                           <td />
                           <td colSpan={6} className="px-2 pb-3 pt-1">
+                            <dl className="mb-2 grid gap-x-6 gap-y-1 text-[11px] sm:grid-cols-2">
+                              <div><dt className="inline font-semibold text-slate-500">Histórico completo: </dt><dd className="inline break-words">{l.historico}</dd></div>
+                              <div><dt className="inline font-semibold text-slate-500">Sentido: </dt><dd className="inline">{l.tipo === 'C' ? 'Entrada (crédito)' : 'Saída (débito)'} · {brl(l.valor)} · {dataBr(l.data)}</dd></div>
+                              {l.documento && <div><dt className="inline font-semibold text-slate-500">Documento: </dt><dd className="inline">{l.documento}</dd></div>}
+                              {l.identificador && <div><dt className="inline font-semibold text-slate-500">Identificador do banco: </dt><dd className="inline break-all">{l.identificador}</dd></div>}
+                              {(l.par || l.parOutraConta) && (() => { const p = (l.par || l.parOutraConta)!; return (
+                                <div className="sm:col-span-2"><dt className="inline font-semibold text-slate-500">{l.par ? 'Lançamento que já existe: ' : 'Lançamento igual em outra conta: '}</dt>
+                                  <dd className="inline">{dataBr(p.data)} · {p.plano || 'sem plano'}{p.favorecido ? ` · ${p.favorecido}` : ''} · conta {p.conta || 'sem conta'}</dd></div>); })()}
+                              {l.acao === 'lancar' && <div><dt className="inline font-semibold text-slate-500">Plano: </dt><dd className="inline">{l.plano || '—'}{l.plano ? (l.planoDaIa ? ' (sugerido pela IA)' : l.plano === l.planoSugerido ? ' (pelo histórico de lançamentos parecidos)' : ' (escolhido)') : ''}</dd></div>}
+                              {l.acao === 'lancar' && <div><dt className="inline font-semibold text-slate-500">Forma: </dt><dd className="inline">{formaDe(l) || '—'}{l.forma ? ' (escolhida)' : formaAuto(l) ? ' (pelo histórico do banco)' : ' (padrão do rodapé)'}</dd></div>}
+                              {l.caixaFechado && <div><dt className="inline font-semibold text-slate-500">Caixa do mês: </dt><dd className="inline">fechado</dd></div>}
+                            </dl>
                             {avisos > 0 && (
                               <ul className="mb-2 space-y-0.5">
                                 {l.alertas.map((a, k) => <li key={`r${k}`} className="flex gap-1 text-[11px] text-amber-700 dark:text-amber-300"><AlertTriangle className="mt-0.5 h-3 w-3 flex-shrink-0" />{a}</li>)}
@@ -400,12 +451,12 @@ export function ExtratoPreviaModal({ churchId, contas, bancoInicial, previaInici
         {/* Rodapé: o que vai acontecer + confirmar */}
         <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 px-5 py-3 dark:border-slate-700">
           <div className="text-xs text-slate-600 dark:text-slate-300">
-            <b>Ao confirmar:</b>{' '}
+            <b>Ao gravar:</b>{' '}
             {[vaiFazer.conciliar && `${vaiFazer.conciliar} conciliado(s) com o que já está no Livro Caixa`, vaiFazer.lancar && `${vaiFazer.lancar} lançado(s) no Livro Caixa`, vaiFazer.importar && `${vaiFazer.importar} só importado(s)`].filter(Boolean).join(' · ') || 'nada marcado'}
             {lancarSemPlano ? <b className="text-rose-600"> · falta o plano de contas em {lancarSemPlano}</b> : null}
           </div>
           {vaiFazer.lancar > 0 && (
-            <label className="flex items-center gap-1.5 text-xs text-slate-500">Forma de pagamento
+            <label className="flex items-center gap-1.5 text-xs text-slate-500" title="Usada nas linhas em que o histórico do banco não diz a forma">Forma padrão
               <select value={formaPg} onChange={(e) => setFormaPg(e.target.value)} className={campo}>
                 <option value="">—</option>{formas.map((f) => <option key={f} value={f}>{f}</option>)}
               </select>
@@ -424,7 +475,7 @@ export function ExtratoPreviaModal({ churchId, contas, bancoInicial, previaInici
                 disabled={gravando || conferindo || !bancoId || precisaReconferir || lancarSemPlano > 0 || !resumo.marcados}
                 title={!bancoId ? 'Escolha a conta do extrato' : precisaReconferir ? 'Há alterações: clique em Conferir de novo' : lancarSemPlano ? 'Escolha o plano de contas das linhas a lançar' : ''}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">
-                {gravando ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} {!bancoId ? 'Escolha a conta para confirmar' : `Confirmar (${resumo.marcados})`}
+                {gravando ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} {!bancoId ? 'Escolha a conta para gravar' : `Gravar no sistema (${resumo.marcados})`}
               </button>
             </Permissao>
           </div>
