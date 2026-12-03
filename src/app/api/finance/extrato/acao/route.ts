@@ -15,6 +15,7 @@ const OBS_EXTRATO = 'Lançado a partir do extrato bancário';
 const PERMISSAO: Record<string, string> = {
   conciliar: 'extrato_bancario.conciliacao.conciliar',
   conciliar_sugestoes: 'extrato_bancario.conciliacao.conciliar',
+  conciliar_pares: 'extrato_bancario.conciliacao.conciliar',
   lancar: 'extrato_bancario.conciliacao.lancar',
   remover: 'extrato_bancario.conciliacao.remover',
   restaurar: 'extrato_bancario.conciliacao.remover',
@@ -27,6 +28,7 @@ const erro = (msg: string, status = 400) => NextResponse.json({ error: msg }, { 
  * POST { churchId, acao, ... }
  *  conciliar            { itemId, livroCaixaId }   liga o movimento a um lançamento existente
  *  conciliar_sugestoes  { itemIds }                aceita as sugestões automáticas
+ *  conciliar_pares      { pares: [{itemId, livroCaixaId}] }  concilia os pares escolhidos na prévia da importação
  *  lancar               { itemIds, planoReceita?, planoDespesa?, formaPg?, departamentoId? }
  *                                                  cria o lançamento no livro caixa
  *  remover / restaurar  { itemIds }                tira (ou devolve) o movimento da conciliação
@@ -46,6 +48,7 @@ export async function POST(req: NextRequest) {
     const ids: string[] = Array.isArray(b.itemIds) ? b.itemIds.filter((i: unknown) => typeof i === 'string' && UUID.test(i)).slice(0, MAX_ITENS) : [];
 
     if (acao === 'conciliar') return conciliar(churchId, String(b.itemId || ''), String(b.livroCaixaId || ''), user, nome);
+    if (acao === 'conciliar_pares') return conciliarPares(churchId, b.pares, user, nome);
     if (!ids.length) return erro('Selecione ao menos um movimento.');
 
     if (acao === 'conciliar_sugestoes') {
@@ -81,6 +84,29 @@ export async function POST(req: NextRequest) {
     if (acao === 'desfazer') return desfazer(churchId, ids, user, nome);
     return lancar(churchId, ids, b, user, nome);
   });
+}
+
+/**
+ * Pares vindos da prévia da importação. Mesmas travas do conciliar manual
+ * (sentido, valor, lançamento livre), numa consulta só: o par que não passa
+ * fica pendente e entra na contagem de recusados.
+ */
+async function conciliarPares(churchId: string, lista: unknown, user: AuthUser, nome: string) {
+  const vistosLc = new Set<string>();
+  const pares = (Array.isArray(lista) ? lista : []).slice(0, MAX_ITENS)
+    .map((p) => p as { itemId?: unknown; livroCaixaId?: unknown })
+    .map((p) => ({ x: String(p.itemId ?? ''), l: String(p.livroCaixaId ?? '') }))
+    .filter((p) => UUID.test(p.x) && UUID.test(p.l) && !vistosLc.has(p.l) && vistosLc.add(p.l));
+  if (!pares.length) return erro('Nenhum par para conciliar.');
+  const n = await prisma.$executeRawUnsafe(
+    `update extrato_itens x set situacao = 'CONCILIADO', livro_caixa_id = p.lid, tratado_por = $4::uuid, tratado_por_nome = $5, tratado_em = now()
+       from unnest($2::uuid[], $3::uuid[]) as p(xid, lid)
+       join livro_caixa l on l.id = p.lid and l.church_id = $1::uuid and l.deleted_at is null
+      where x.id = p.xid and x.church_id = $1::uuid and x.situacao = 'PENDENTE'
+        and l.valor = x.valor and l.tipo = case when x.tipo = 'C' then 'RECEITA' else 'DESPESA' end
+        and not exists (select 1 from extrato_itens o where o.livro_caixa_id = l.id)`,
+    churchId, pares.map((p) => p.x), pares.map((p) => p.l), user.id, nome);
+  return NextResponse.json({ ok: true, conciliados: n, recusados: pares.length - n });
 }
 
 async function conciliar(churchId: string, itemId: string, lcId: string, user: AuthUser, nome: string) {

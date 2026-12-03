@@ -10,13 +10,16 @@
  * Importar o mesmo arquivo de novo não duplica nada.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, ArrowDownCircle, ArrowUpCircle, CheckCheck, FileUp, Link2, Loader2, Lock, Plus, RotateCcw, Search, Trash2, Undo2, X } from 'lucide-react';
+import { AlertTriangle, ArrowDownCircle, ArrowUpCircle, CheckCheck, Download, FileUp, Link2, Loader2, Lock, Plus, RotateCcw, Search, Trash2, Undo2, X } from 'lucide-react';
 import { toast } from 'sonner';
+import { useNavigate } from 'react-router';
 import { usePermissions } from '../../lib/usePermissions';
 import { Permissao } from '../../lib/permissoes/Permissao';
 import type { ChurchOption } from './ChurchPickerModal';
 import { SeletorIgrejaFinanceiro, igrejaInicial } from './SeletorIgrejaFinanceiro';
 import { apiFin, brl, carregarContas, dataBr, usuarioSalvo, type ContaBanco } from './financeiroApi';
+import { apiBase } from '../../lib/apiBase';
+import { ExtratoPreviaModal, type Previa } from './ExtratoPreviaModal';
 
 const PERM = 'extrato_bancario';
 type Aba = 'PENDENTE' | 'CONCILIADO' | 'LANCADO' | 'REMOVIDO' | 'IMPORTACOES';
@@ -29,6 +32,7 @@ const ABAS: Array<[Aba, string]> = [['PENDENTE', 'Pendentes'], ['CONCILIADO', 'C
 
 export default function ExtratoBancario() {
   const { canView } = usePermissions(usuarioSalvo().profileType || 'church');
+  const navigate = useNavigate();
   const [igreja, setIgreja] = useState<ChurchOption | null>(igrejaInicial);
   const [contas, setContas] = useState<ContaBanco[]>([]);
   const [bancoId, setBancoId] = useState('');
@@ -45,6 +49,8 @@ export default function ExtratoBancario() {
   const [lancarAberto, setLancarAberto] = useState(false);
   const [manual, setManual] = useState<Item | null>(null);
   const [filtroConta, setFiltroConta] = useState('');
+  const [previa, setPrevia] = useState<Previa | null>(null);
+  const [baixandoModelo, setBaixandoModelo] = useState(false);
 
   useEffect(() => {
     void carregarContas().then((c) => {
@@ -75,18 +81,32 @@ export default function ExtratoBancario() {
   // eslint-disable-next-line react-hooks/set-state-in-effect, react-hooks/exhaustive-deps -- recarrega ao trocar igreja/aba
   useEffect(() => { if (igreja) void buscar(aba); }, [igreja?.id, aba]);
 
+  // Importar abre a prévia (nada é gravado até confirmar nela). Conta é opcional
+  // para conferir; para confirmar, a prévia pede.
   async function importar() {
-    if (!igreja || !arquivo || !bancoId) { toast.error('Escolha a igreja, a conta e o arquivo.'); return; }
+    if (!igreja) { toast.error('Escolha primeiro a igreja (campo Igreja, à esquerda).'); return; }
+    if (!arquivo) { toast.error('Escolha o arquivo do extrato (.ofx, .csv ou .txt).'); return; }
     setImportando(true);
     try {
       const fd = new FormData();
-      fd.append('arquivo', arquivo); fd.append('churchId', igreja.id); fd.append('bancoId', bancoId);
-      const r = await apiFin<{ novos: number; duplicados: number; formato: string; dataInicial: string | null; dataFinal: string | null; avisos: string[] }>('/finance/extrato/importar', { method: 'POST', body: fd });
-      toast.success(`${r.formato}: ${r.novos} movimento(s) importado(s)${r.duplicados ? `, ${r.duplicados} já existiam` : ''}.`);
-      r.avisos?.forEach((a) => toast.warning(a));
-      setArquivo(null);
-      setAba('PENDENTE'); void buscar('PENDENTE');
-    } catch (e) { toast.error(e instanceof Error ? e.message : 'Não foi possível importar.'); } finally { setImportando(false); }
+      fd.append('arquivo', arquivo); fd.append('churchId', igreja.id); fd.append('bancoId', bancoId); fd.append('previa', '1');
+      setPrevia(await apiFin<Previa>('/finance/extrato/importar', { method: 'POST', body: fd }));
+    } catch (e) { toast.error(e instanceof Error ? e.message : 'Não foi possível ler o arquivo.'); } finally { setImportando(false); }
+  }
+
+  // Modelo preenchido com 5 lançamentos reais da igreja + 2 novos, para testar a prévia.
+  async function baixarModelo() {
+    if (!igreja) { toast.error('Escolha primeiro a igreja (campo Igreja, à esquerda): o modelo usa os lançamentos dela.'); return; }
+    setBaixandoModelo(true);
+    try {
+      const token = localStorage.getItem('mrm_token');
+      const qs = new URLSearchParams({ churchId: igreja.id, ...(bancoId ? { bancoId } : {}) });
+      const res = await fetch(`${apiBase}/finance/extrato/modelo?${qs}`, { cache: 'no-store', headers: token ? { Authorization: `Bearer ${token}` } : {} });
+      if (!res.ok) throw new Error(((await res.json().catch(() => null)) as { error?: string } | null)?.error || `Erro ${res.status}`);
+      const url = URL.createObjectURL(await res.blob());
+      const a = document.createElement('a'); a.href = url; a.download = 'modelo-extrato.csv'; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (e) { toast.error(e instanceof Error ? e.message : 'Não foi possível baixar o modelo.'); } finally { setBaixandoModelo(false); }
   }
 
   async function executar(acao: string, extra: Record<string, unknown> = {}, ids: string[] = [...selecionados]) {
@@ -149,12 +169,28 @@ export default function ExtratoBancario() {
             <input type="file" accept=".ofx,.OFX,.csv,.CSV,.txt,.TXT" onChange={(e) => setArquivo(e.target.files?.[0] ?? null)}
               className="block h-10 w-[260px] text-xs file:mr-2 file:h-10 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:text-xs file:font-semibold dark:file:bg-slate-700 dark:file:text-white" /></label>
           <Permissao chave="extrato_bancario.importacao.importar" rotulo="Importar extrato — Extrato Bancário" herda="extrato_bancario.create">
-            <button onClick={() => void importar()} disabled={importando || !arquivo || !igreja || !bancoId} className={`${btn} h-10 bg-emerald-600 text-white hover:bg-emerald-700`}>
+            <button onClick={() => void importar()} disabled={importando} className={`${btn} h-10 bg-emerald-600 text-white hover:bg-emerald-700`}>
               {importando ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileUp className="h-4 w-4" />} Importar
             </button>
           </Permissao>
+          <Permissao chave="extrato_bancario.importacao.modelo" rotulo="Baixar arquivo modelo — Extrato Bancário" herda="extrato_bancario.importacao.importar">
+            <button onClick={() => void baixarModelo()} disabled={baixandoModelo} title="CSV de exemplo com 5 lançamentos desta igreja e 2 novos, para testar a conferência" className={`${btn} h-10 border border-slate-200 hover:bg-slate-50 dark:border-slate-600 dark:hover:bg-slate-700`}>
+              {baixandoModelo ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Baixar modelo
+            </button>
+          </Permissao>
         </div>
-        <p className="mt-2 text-[11px] text-slate-400">No internet banking, procure &ldquo;Exportar extrato&rdquo; e escolha OFX (Money). CSV também serve: precisa das colunas Data e Valor (ou Crédito e Débito).</p>
+        {igreja && contas.length === 0 && (
+          <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-900/20 dark:text-amber-200">
+            <AlertTriangle className="h-4 w-4 flex-shrink-0" />
+            <span>Nenhuma conta bancária cadastrada. Dá para baixar o modelo e conferir o arquivo; para confirmar a importação, cadastre a conta.</span>
+            <button type="button" data-sem-permissao="atalho para Configurações → Bancos"
+              onClick={() => (canView('settings_bancos') ? navigate('/app-ui/config/bancos') : toast.error('Você não tem permissão para cadastrar contas (Configurações → Bancos). Peça ao administrador.'))}
+              className="inline-flex items-center gap-1 rounded-md bg-white px-2 py-1 font-semibold text-amber-900 ring-1 ring-amber-200 hover:bg-amber-100 dark:bg-slate-800 dark:text-amber-200 dark:ring-amber-800">
+              {canView('settings_bancos') ? <Plus className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />} Cadastrar conta bancária
+            </button>
+          </div>
+        )}
+        <p className="mt-2 text-[11px] text-slate-400">No internet banking, procure &ldquo;Exportar extrato&rdquo; e escolha OFX (Money). CSV também serve: precisa das colunas Data e Valor (ou Crédito e Débito). Antes de gravar, o sistema mostra a conferência com o que já existe.</p>
       </div>
 
       {/* Abas */}
@@ -301,6 +337,11 @@ export default function ExtratoBancario() {
         </>
       )}
 
+      {previa && igreja && (
+        <ExtratoPreviaModal churchId={igreja.id} contas={contas} bancoInicial={bancoId} previaInicial={previa}
+          onFechar={() => setPrevia(null)}
+          onConcluido={() => { setPrevia(null); setArquivo(null); setAba('PENDENTE'); void buscar('PENDENTE'); }} />
+      )}
       {lancarAberto && igreja && (
         <LancarModal itens={itens.filter((i) => selecionados.has(i.id))} carregando={acaoEmCurso} onClose={() => setLancarAberto(false)}
           onConfirmar={(extra) => void executar('lancar', extra)} />

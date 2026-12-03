@@ -30,6 +30,8 @@ const rotaConfig = await import('../src/app/api/finance/config-impressao/route.t
 const rotaLayout = await import('../src/app/api/credential-models/[id]/layout/route.ts');
 const rotaConfigCaixa = await import('../src/app/api/finance/config-caixa/route.ts');
 const rotaCashStatus = await import('../src/app/api/finance/cash-status/update/route.ts');
+const rotaModelo = await import('../src/app/api/finance/extrato/modelo/route.ts');
+const rotaConferirIa = await import('../src/app/api/finance/extrato/conferir-ia/route.ts');
 
 const KEEP = process.argv.includes('--keep');
 const SUFIXO = randomUUID().slice(0, 8);
@@ -191,6 +193,59 @@ async function main() {
   ok('desfaz o lançamento', r.status === 200, JSON.stringify(r.corpo));
   const desfeito = await prisma.$queryRawUnsafe(`select x.situacao, x.livro_caixa_id, (select count(*)::int from livro_caixa where church_id = $2::uuid and deleted_at is not null) as apagados from extrato_itens x where x.id = $1::uuid`, itemB?.id, cid);
   ok('item volta a PENDENTE e o lançamento fica excluído (soft delete)', desfeito[0]?.situacao === 'PENDENTE' && desfeito[0]?.apagados === 1, JSON.stringify(desfeito));
+
+  console.log('\n4b. Modelo, prévia (sem gravar) e confirmação conferida');
+  const resModelo = await rotaModelo.GET(new NextRequest(`http://localhost:3000/api/finance/extrato/modelo?churchId=${cid}&bancoId=${banco.id}`, { headers: { Authorization: `Bearer ${token}` } }));
+  const csvModelo = (await resModelo.text()).replace(/^\uFEFF/, '');
+  const linhasModelo = csvModelo.trim().split(/\r?\n/);
+  ok('baixa o modelo CSV (cabeçalho + lançamentos da igreja + 2 novos)', resModelo.status === 200 && linhasModelo[0] === 'Data;Histórico;Documento;Valor' && linhasModelo.filter((l) => l.includes('EXEMPLO NOVO')).length === 2, csvModelo.slice(0, 300));
+  const existentesNoModelo = linhasModelo.length - 3;
+  const antesPrevia = (await prisma.$queryRawUnsafe(`select count(*)::int as n from extrato_itens where church_id = $1::uuid`, cid))[0].n;
+  const fPrevia = new FormData();
+  fPrevia.append('arquivo', new File([csvModelo + '31/02/2026;LINHA COM DATA ERRADA;;10,00\r\n'], 'modelo-extrato.csv', { type: 'text/csv' }));
+  fPrevia.append('churchId', cid); fPrevia.append('bancoId', banco.id); fPrevia.append('previa', '1');
+  r = await chamar(rotaImportar.POST, 'POST', '/finance/extrato/importar', { form: fPrevia });
+  const pv = r.corpo;
+  const depoisPrevia = (await prisma.$queryRawUnsafe(`select count(*)::int as n from extrato_itens where church_id = $1::uuid`, cid))[0].n;
+  ok('prévia não grava nada', r.status === 200 && antesPrevia === depoisPrevia, `${r.status} ${antesPrevia}→${depoisPrevia} ${JSON.stringify(r.corpo).slice(0, 200)}`);
+  const novosPv = (pv?.itens || []).filter((i) => i.historico.includes('EXEMPLO NOVO'));
+  const existPv = (pv?.itens || []).filter((i) => !i.historico.includes('EXEMPLO NOVO'));
+  ok('prévia: os 2 novos sem par no Livro Caixa', novosPv.length === 2 && novosPv.every((i) => !i.par && !i.parOutraConta && !i.jaImportado), JSON.stringify(novosPv));
+  ok(`prévia: os ${existentesNoModelo} do Livro Caixa reconhecidos como já existentes`, existPv.length === existentesNoModelo && existPv.every((i) => i.par || i.parOutraConta), JSON.stringify(existPv.map((i) => ({ h: i.historico, par: !!i.par, outra: !!i.parOutraConta }))));
+  ok('prévia aponta a linha com data errada', (pv?.ignoradas || []).some((g) => /Data inválida/.test(g.motivo)), JSON.stringify(pv?.ignoradas));
+  r = await chamar(rotaConferirIa.POST, 'POST', '/finance/extrato/conferir-ia', { json: { churchId: cid, itens: (pv?.itens || []).map((i) => ({ indice: i.indice, data: i.data, tipo: i.tipo, valor: i.valor, historico: i.historico, situacao: 'novo' })) } });
+  ok('conferência por IA responde (ou diz por que está indisponível)', r.status === 200 && Array.isArray(r.corpo?.alertas) && (r.corpo?.disponivel || !!r.corpo?.motivo), JSON.stringify(r.corpo).slice(0, 200));
+  // Confirmação como a tela faz: importa os ajustados, concilia os pares e lança os novos.
+  const novoEditado = { ...novosPv[0], historico: `${novosPv[0]?.historico} (ajustado)` };
+  const alvoPv = [...existPv.filter((i) => i.par), novoEditado, novosPv[1]].filter(Boolean);
+  r = await chamar(rotaImportar.POST, 'POST', '/finance/extrato/importar', { json: { churchId: cid, bancoId: banco.id, arquivoNome: 'modelo-extrato.csv', formato: 'CSV', itens: alvoPv.map((i) => ({ chaveBase: i.chaveBase, data: i.data, valor: i.valor, tipo: i.tipo, historico: i.historico, documento: i.documento })) } });
+  const idsPv = r.corpo?.itemIds || [];
+  ok('confirma: grava só os conferidos e devolve o id de cada um', r.status === 200 && r.corpo?.novos === alvoPv.length && idsPv.every(Boolean), JSON.stringify(r.corpo));
+  const paresPv = alvoPv.map((i, k) => ({ i, id: idsPv[k] })).filter((x) => x.i.par).map((x) => ({ itemId: x.id, livroCaixaId: x.i.par.id }));
+  if (paresPv.length) {
+    r = await chamar(rotaAcao.POST, 'POST', '/finance/extrato/acao', { json: { acao: 'conciliar_pares', churchId: cid, pares: paresPv } });
+    ok(`concilia os ${paresPv.length} par(es) escolhidos na prévia`, r.status === 200 && r.corpo?.conciliados === paresPv.length, JSON.stringify(r.corpo));
+  }
+  const planoR = await prisma.$queryRawUnsafe(`select nome from plano_de_contas where ativo and tipo = 'RECEITA' order by nome limit 1`);
+  const idNovoC = idsPv[alvoPv.indexOf(novoEditado)];
+  r = await chamar(rotaAcao.POST, 'POST', '/finance/extrato/acao', { json: { acao: 'lancar', churchId: cid, itemIds: [idNovoC], planoReceita: planoR[0]?.nome } });
+  const lancNovo = await prisma.$queryRawUnsafe(`select x.situacao, lc.favorecido from extrato_itens x join livro_caixa lc on lc.id = x.livro_caixa_id where x.id = $1::uuid`, idNovoC);
+  ok('lança o novo no Livro Caixa com o histórico ajustado', r.status === 200 && lancNovo[0]?.situacao === 'LANCADO' && /\(ajustado\)/.test(lancNovo[0]?.favorecido || ''), JSON.stringify(lancNovo));
+  fPrevia.set('arquivo', new File([csvModelo], 'modelo-extrato.csv', { type: 'text/csv' }));
+  r = await chamar(rotaImportar.POST, 'POST', '/finance/extrato/importar', { form: fPrevia });
+  const jaPv = (r.corpo?.itens || []).filter((i) => i.jaImportado).length;
+  ok('nova prévia do mesmo arquivo mostra TODOS os confirmados como já importados (inclusive o editado)', jaPv === alvoPv.length, `${jaPv} de ${alvoPv.length}`);
+  const editadoDeNovo = (r.corpo?.itens || []).find((i) => i.historico === novosPv[0]?.historico);
+  ok('a linha editada na prévia não volta como nova ao reimportar o arquivo', editadoDeNovo?.jaImportado === true, JSON.stringify(editadoDeNovo));
+
+  // Pareamento 1:1 guloso: dois créditos iguais (dias 10 e 12) e dois lançamentos (dias 10 e 11).
+  // O lançamento do dia 11 é o mais próximo livre do movimento do dia 12: os dois têm par.
+  await prisma.livroCaixa.create({ data: { churchId: cid, dataLancamento: new Date('2026-10-10T12:00:00Z'), valor: 333.33, tipo: 'RECEITA', favorecido: '[E2E] par A', bancoId: banco.id } });
+  await prisma.livroCaixa.create({ data: { churchId: cid, dataLancamento: new Date('2026-10-11T12:00:00Z'), valor: 333.33, tipo: 'RECEITA', favorecido: '[E2E] par B', bancoId: banco.id } });
+  r = await chamar(rotaImportar.POST, 'POST', '/finance/extrato/importar', { json: { churchId: cid, bancoId: banco.id, previa: true, arquivoNome: 'pares.csv', formato: 'CSV', itens: [
+    { data: '2026-10-10', valor: 333.33, tipo: 'C', historico: 'PIX PAR A' }, { data: '2026-10-12', valor: 333.33, tipo: 'C', historico: 'PIX PAR B' }] } });
+  const pp = r.corpo?.itens || [];
+  ok('prévia: cada um dos 2 movimentos iguais ganha um lançamento diferente (nenhum vira "Novo")', pp.length === 2 && pp.every((i) => i.par) && pp[0].par.id !== pp[1].par.id, JSON.stringify(pp.map((i) => i.par)));
 
   console.log('\n5. Perfil de impressão e layout da carteirinha');
   r = await chamar(rotaConfig.POST, 'POST', '/finance/config-impressao', { json: { tipo: 'RECIBO', nome: 'Térmica 80', papel: 'BOBINA80', papelLarguraMm: 80, papelAlturaMm: null, vias: 2, padrao: true, ativo: true } });

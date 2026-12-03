@@ -1440,6 +1440,12 @@ export const COMPONENTES_PERMISSAO: DefPermissao[] = [
     "arquivo": "src/app-ui/finance/ExtratoBancario.tsx"
   },
   {
+    "chave": "extrato_bancario.importacao.modelo",
+    "rotulo": "Baixar arquivo modelo — Extrato Bancário",
+    "herda": "extrato_bancario.importacao.importar",
+    "arquivo": "src/app-ui/finance/ExtratoBancario.tsx"
+  },
+  {
     "chave": "fechamento_caixa.config.saldo_anterior",
     "rotulo": "Iniciar o mês sem saldo anterior — Abertura e Fechamento de Caixa",
     "herda": "fechamento_caixa.edit",
@@ -5009,7 +5015,8 @@ export const ACOES_GENERICAS_EM_USO: Record<string, string[]> = {
     "src/components/app-ui/Agenda.tsx"
   ],
   "extrato_bancario.create": [
-    "src/app-ui/finance/ExtratoBancario.tsx"
+    "src/app-ui/finance/ExtratoBancario.tsx",
+    "src/app-ui/finance/ExtratoPreviaModal.tsx"
   ],
   "extrato_bancario.edit": [
     "src/app-ui/finance/ExtratoBancario.tsx"

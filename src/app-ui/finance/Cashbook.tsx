@@ -8,6 +8,7 @@ import {
 import { DateRangePicker } from '../../components/ui/DateRangePicker';
 import { Link, useNavigate } from 'react-router';
 import * as XLSX from 'xlsx';
+import { toast } from 'sonner';
 import { supabase } from '../../lib/supabaseClient';
 import { apiBase } from '../../lib/apiBase';
 import { ReciboModal, printRecibo } from './ReciboModal';
@@ -1235,6 +1236,31 @@ export default function Cashbook() {
       );
   }, [rows, prevDizimoMembers]);
 
+  // ROL e telefone de quem está na lista (não vêm no livro caixa): busca ao abrir.
+  const [contatosFaltando, setContatosFaltando] = useState<Record<string, { rol: number | null; telefone: string }>>({});
+  const idsFaltando = showDizimosFaltando ? dizimoMembrosFaltando.map((m) => m.member_id).join(',') : '';
+  useEffect(() => {
+    if (!idsFaltando) return;
+    let ativo = true;
+    const ids = idsFaltando.split(',');
+    const lotes: string[][] = [];
+    for (let i = 0; i < ids.length; i += 150) lotes.push(ids.slice(i, i + 150));
+    void Promise.all(lotes.map((l) => supabase.from('members').select('id, rol, mobile, phone').in('id', l))).then((rs) => {
+      if (!ativo) return;
+      if (rs.some((r) => r.error)) toast.error('Não foi possível buscar ROL e telefone de todos os membros; os que faltaram aparecem com "—".');
+      const mapa: Record<string, { rol: number | null; telefone: string }> = {};
+      for (const r of rs) for (const m of (r.data ?? []) as Array<{ id: string; rol: number | null; mobile: string | null; phone: string | null }>) {
+        mapa[m.id] = { rol: m.rol, telefone: (m.mobile || '').trim() || (m.phone || '').trim() };
+      }
+      setContatosFaltando(mapa);
+    }).catch(() => { if (ativo) toast.error('Não foi possível buscar ROL e telefone dos membros.'); });
+    return () => { ativo = false; };
+  }, [idsFaltando]);
+  const linhaFaltando = (m: { member_id: string; favorecido: string }) => ({
+    rol: contatosFaltando[m.member_id]?.rol != null ? String(contatosFaltando[m.member_id].rol) : '',
+    telefone: contatosFaltando[m.member_id]?.telefone || '',
+  });
+
   const periodoLabel = (() => {
     const ini = new Date(dataInicio + 'T12:00:00');
     const fim = new Date(dataFim + 'T12:00:00');
@@ -2217,7 +2243,7 @@ export default function Cashbook() {
 
       {showDizimosFaltando && (
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" onClick={() => setShowDizimosFaltando(false)}>
-          <div className="flex max-h-[85vh] w-full max-w-md flex-col overflow-hidden rounded-3xl bg-white dark:bg-slate-900" style={{ fontFamily: FONTE_MODELO_FAMILIA }} onClick={e => e.stopPropagation()}>
+          <div className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl bg-white dark:bg-slate-900" style={{ fontFamily: FONTE_MODELO_FAMILIA }} onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between p-4 border-b border-slate-200 dark:border-slate-700">
               <div className="flex items-center gap-2">
                 <UserX className="h-5 w-5 text-[#b45309]" />
@@ -2236,8 +2262,8 @@ export default function Cashbook() {
                       title: 'Dízimos faltando',
                       subtitle: `${selectedChurch ? selectedChurch.name : 'Todas as igrejas'} · ${periodoLabel} · dizimaram no mês anterior e ainda não neste período`,
                       orientation: 'portrait',
-                      columns: [{ key: 'n', label: 'Nº', width: '40px' }, { key: 'nome', label: 'Nome' }],
-                      rows: dizimoMembrosFaltando.map((m, i) => ({ n: String(i + 1), nome: m.favorecido })),
+                      columns: [{ key: 'n', label: 'Nº', width: '40px' }, { key: 'rol', label: 'ROL', width: '60px' }, { key: 'nome', label: 'Nome' }, { key: 'telefone', label: 'Telefone', width: '130px' }],
+                      rows: dizimoMembrosFaltando.map((m, i) => ({ n: String(i + 1), ...linhaFaltando(m), nome: m.favorecido })),
                     })}
                     className="grid h-8 w-8 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 disabled:opacity-40 dark:hover:bg-slate-800"
                   >
@@ -2250,7 +2276,7 @@ export default function Cashbook() {
                     title="Exportar para Excel"
                     disabled={dizimoMembrosFaltando.length === 0}
                     onClick={() => {
-                      const ws = XLSX.utils.json_to_sheet(dizimoMembrosFaltando.map((m, i) => ({ 'Nº': i + 1, Nome: m.favorecido })));
+                      const ws = XLSX.utils.json_to_sheet(dizimoMembrosFaltando.map((m, i) => ({ 'Nº': i + 1, ROL: linhaFaltando(m).rol, Nome: m.favorecido, Telefone: linhaFaltando(m).telefone })));
                       const wb = XLSX.utils.book_new();
                       XLSX.utils.book_append_sheet(wb, ws, 'Dízimos faltando');
                       XLSX.writeFile(wb, `dizimos-faltando-${dataInicio}.xlsx`);
@@ -2268,10 +2294,15 @@ export default function Cashbook() {
                 <p className="text-center text-slate-400 py-8 text-sm">Todos os que dizimaram no mês anterior já dizimaram neste período. 🎉</p>
               ) : (
                 <ol className="divide-y divide-slate-100 dark:divide-slate-800">
+                  <li className="flex items-center gap-3 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                    <span className="w-6 text-right">Nº</span><span className="w-14">ROL</span><span className="flex-1">Nome</span><span>Telefone</span>
+                  </li>
                   {dizimoMembrosFaltando.map((m, i) => (
                     <li key={m.member_id} className="flex items-center gap-3 px-3 py-2 text-sm">
                       <span className="w-6 text-right text-slate-400 tabular-nums">{i + 1}</span>
-                      <span className="text-slate-700 dark:text-slate-200">{m.favorecido}</span>
+                      <span className="w-14 text-xs tabular-nums text-slate-500" title="ROL">{linhaFaltando(m).rol || '—'}</span>
+                      <span className="min-w-0 flex-1 text-slate-700 dark:text-slate-200">{m.favorecido}</span>
+                      <span className="whitespace-nowrap text-xs tabular-nums text-slate-500">{linhaFaltando(m).telefone || '—'}</span>
                     </li>
                   ))}
                 </ol>
