@@ -462,7 +462,7 @@ const tabStyleButtonClass = 'inline-flex items-center gap-2 rounded-lg border bo
  * desfeitos explicitamente (`flex-none`, `rounded-none`, `border-0`), e só a
  * borda de baixo sobrevive para marcar onde a pessoa está.
  */
-const tabTriggerClass = 'flex-none rounded-none border-0 border-b-2 border-transparent bg-transparent px-4 py-3 text-sm font-medium text-slate-500 shadow-none transition-colors hover:border-slate-300 hover:text-slate-900 data-[state=active]:border-purple-600 data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:text-purple-700 data-[state=active]:shadow-none dark:text-slate-400 dark:hover:text-slate-100 dark:data-[state=active]:text-purple-300';
+const tabTriggerClass = 'flex-none rounded-none border-0 border-b-2 border-transparent bg-transparent px-4 py-3 text-sm font-medium text-slate-500 shadow-none transition-colors hover:border-slate-300 hover:text-slate-900 data-[state=active]:border-purple-600 data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:text-white data-[state=active]:shadow-none dark:text-slate-400 dark:hover:text-slate-100 dark:data-[state=active]:text-white';
 
 export function Churches() {
   const token = localStorage.getItem('mrm_token');
