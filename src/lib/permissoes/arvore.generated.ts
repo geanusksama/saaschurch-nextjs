@@ -5111,6 +5111,7 @@ export const ACOES_GENERICAS_EM_USO: Record<string, string[]> = {
     "src/app-ui/mobile/MobileRecurso.tsx"
   ],
   "mobile_membros.edit": [
+    "src/app-ui/mobile/ContasApp.tsx",
     "src/app-ui/mobile/MobileRecurso.tsx"
   ],
   "mobile_midias.create": [

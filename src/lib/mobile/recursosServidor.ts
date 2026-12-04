@@ -348,6 +348,33 @@ async function rotularMinisterios(def: RecursoDef, linhas: Record<string, unknow
   for (const l of linhas) for (const c of cols) if (l[c]) l[`${c}Rotulo`] = nome.get(l[c] as string) ?? null;
 }
 
+/**
+ * Marca `usuarioSistema` em cada conta: o e-mail dela é de um usuário ativo
+ * do painel (mesma regra de appv3_usuario_sistema: e-mail sem caixa, is_active,
+ * deleted_at nulo, profile_type <> 'pending'). E-mail interno @membros.invalid
+ * nunca conta. Uma consulta só por página.
+ */
+async function marcarUsuariosSistema(linhas: Record<string, unknown>[]) {
+  const emails = [...new Set(linhas
+    .map((l) => (typeof l.email === 'string' ? l.email.trim().toLowerCase() : ''))
+    .filter((e) => e && !e.endsWith('@membros.invalid')))];
+  const achados = new Set<string>();
+  if (emails.length) {
+    const users = await prisma.user.findMany({
+      where: {
+        OR: emails.map((e) => ({ email: { equals: e, mode: 'insensitive' as const } })),
+        isActive: true, deletedAt: null, profileType: { not: 'pending' },
+      },
+      select: { email: true },
+    });
+    for (const u of users) achados.add(u.email.toLowerCase());
+  }
+  for (const l of linhas) {
+    const e = typeof l.email === 'string' ? l.email.trim().toLowerCase() : '';
+    l.usuarioSistema = !!e && !e.endsWith('@membros.invalid') && achados.has(e);
+  }
+}
+
 export async function listar(chave: string, ctx: Contexto, sp: URLSearchParams) {
   if (chave === 'igrejas-perfil') return listarIgrejas(ctx, sp);
   if (chave === 'ministerios-info') return listarMinisterios(ctx, sp);
@@ -399,6 +426,7 @@ export async function listar(chave: string, ctx: Contexto, sp: URLSearchParams) 
   ]);
   const saidas = linhas.map((r: Row) => saida(chave, r));
   await rotularMinisterios(def, saidas);
+  if (chave === 'perfis') await marcarUsuariosSistema(saidas);
   return { linhas: saidas, total, pagina, pageSize: tamanho };
 }
 

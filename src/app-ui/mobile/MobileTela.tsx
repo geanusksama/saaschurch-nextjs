@@ -8,6 +8,7 @@ import { Link, useParams } from 'react-router';
 import { Smartphone } from 'lucide-react';
 import { RECURSOS, TELAS, type TelaDef } from '../../lib/mobile/definicoes';
 import { MobileRecurso } from './MobileRecurso';
+import ContasApp from './ContasApp';
 
 export function CabecalhoMobile({ titulo, sub }: { titulo: string; sub: string }) {
   return (
@@ -43,6 +44,8 @@ export default function MobileTela() {
   const { tela = '' } = useParams();
   const def = TELAS[tela];
   if (!def) return <div className="p-6 text-sm text-slate-500">Tela não encontrada.</div>;
+  // Contas do app tem tela própria, no padrão de consulta (abas + Buscar).
+  if (def.chave === 'contas') return <ContasApp />;
   // key: trocar de tela pelo menu recomeça na primeira aba
   return <Tela key={def.chave} def={def} />;
 }

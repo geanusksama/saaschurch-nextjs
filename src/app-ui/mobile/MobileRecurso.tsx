@@ -25,7 +25,7 @@ import { Permissao, usePode } from '../../lib/permissoes/Permissao';
 import { definirPermissao } from '../../lib/permissoes/definir';
 
 /** Imprimir aparece sempre; sem a chave fica bloqueado (cadeado) e só avisa. Herda o "Ver" da tela. */
-const PERM_IMPRIMIR = definirPermissao({ chave: 'tela_mobile_recursos.mobile_recurso.imprimir', rotulo: 'Imprimir — Mobile Recurso', herda: 'tela_mobile_recursos.view' });
+export const PERM_IMPRIMIR = definirPermissao({ chave: 'tela_mobile_recursos.mobile_recurso.imprimir', rotulo: 'Imprimir — Mobile Recurso', herda: 'tela_mobile_recursos.view' });
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row = Record<string, any>;
