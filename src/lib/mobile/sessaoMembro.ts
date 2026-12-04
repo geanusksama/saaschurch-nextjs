@@ -7,8 +7,9 @@
  * Tokens nunca vão para log.
  */
 import { createClient } from '@supabase/supabase-js'
+import { prisma } from '@/lib/prisma'
 import { supabaseAdmin } from '@/lib/supabase-admin'
-import { emailInterno } from '@/lib/mobile/vinculoMembro'
+import { emailEhInterno, emailInterno } from '@/lib/mobile/vinculoMembro'
 
 /** Marca de confiança da conta criada aqui. `app_metadata` o usuário não consegue escrever. */
 export const ORIGEM_CONTA_MEMBRO = 'appv3-membro'
@@ -32,6 +33,43 @@ export type SessaoMembro = {
   authUserId: string
 }
 
+const MSG_SEM_EMAIL_CONTA = 'Não foi possível entrar na sua conta do app. Procure a secretaria da sua igreja.'
+export const MSG_USAR_SENHA = 'Você é usuário do sistema. Entre com e-mail e senha.'
+
+/**
+ * E-mail da conta de auth do perfil. Conta apagada/banida (getUserById falha) ou
+ * sem e-mail: 409 SEM_EMAIL_CONTA (a pessoa procura a secretaria), nunca 500.
+ */
+async function emailDaConta(authUserId: string): Promise<string> {
+  const { data, error } = await supabaseAdmin.auth.admin.getUserById(authUserId)
+  if (error) console.error('[appv3/membro] getUserById falhou', error.code ?? error.status ?? '')
+  if (error || !data.user?.email) throw new ErroEntrada(409, 'SEM_EMAIL_CONTA', MSG_SEM_EMAIL_CONTA)
+  return data.user.email
+}
+
+/**
+ * Usuário do sistema: e-mail (sem caixa) de uma linha de `users` com deleted_at nulo.
+ * Conta interna (@membros.invalid) nunca é.
+ */
+async function ehUsuarioSistema(email: string): Promise<boolean> {
+  if (emailEhInterno(email)) return false
+  const u = await prisma.user.findFirst({
+    where: { email: { equals: email.trim(), mode: 'insensitive' }, deletedAt: null },
+    select: { id: true },
+  })
+  return !!u
+}
+
+/**
+ * Decisão do dono (04/12): usuário do sistema não entra pelo código do WhatsApp,
+ * só com e-mail e senha (o código daria a sessão do painel). Devolve o e-mail da conta.
+ */
+export async function exigirContaSemSenha(authUserId: string): Promise<string> {
+  const email = await emailDaConta(authUserId)
+  if (await ehUsuarioSistema(email)) throw new ErroEntrada(409, 'USAR_SENHA', MSG_USAR_SENHA)
+  return email
+}
+
 function jaRegistrado(e: { code?: string; message?: string; status?: number }): boolean {
   return e.code === 'email_exists' || e.code === 'user_already_exists' || /already\s+(been\s+)?registered/i.test(e.message ?? '')
 }
@@ -42,13 +80,9 @@ export async function sessaoParaMembro(
 ): Promise<SessaoMembro> {
   let email: string
   if (perfilExistente) {
-    // Membro que já tem conta: entra nessa mesma conta, pelo e-mail dela.
-    const { data, error } = await supabaseAdmin.auth.admin.getUserById(perfilExistente.authUserId)
-    if (error) throw new Error(`getUserById falhou: ${error.code ?? error.status ?? ''} ${error.message}`)
-    if (!data.user?.email) {
-      throw new ErroEntrada(409, 'SEM_EMAIL_CONTA', 'Não foi possível entrar na sua conta do app. Procure a secretaria da sua igreja.')
-    }
-    email = data.user.email
+    // Membro que já tem conta: entra nessa mesma conta, pelo e-mail dela
+    // (antes de qualquer sessão: usuário do sistema recebe 409 USAR_SENHA).
+    email = await exigirContaSemSenha(perfilExistente.authUserId)
   } else {
     email = emailInterno(memberId)
     const { error } = await supabaseAdmin.auth.admin.createUser({
@@ -68,7 +102,8 @@ export async function sessaoParaMembro(
   // Conta com e-mail ainda não confirmado: o GoTrue devolve um link de 'signup' em vez de 'magiclink'.
   const tipo = link.properties.verification_type === 'signup' ? 'signup' : 'magiclink'
 
-  const anon = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+  // Mesma URL de runtime do supabaseAdmin (SUPABASE_URL), com a chave anon; não guarda sessão.
+  const anon = createClient(process.env.SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   })
   const { data, error } = await anon.auth.verifyOtp({ type: tipo, token_hash: link.properties.hashed_token })

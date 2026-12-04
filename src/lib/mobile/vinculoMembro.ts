@@ -81,6 +81,11 @@ export function emailInterno(memberId: string): string {
   return `membro-${memberId}@membros.invalid`
 }
 
+/** E-mail interno de conta criada pela entrada sem conta (nunca é usuário do sistema). */
+export function emailEhInterno(email: string | null | undefined): boolean {
+  return String(email ?? '').trim().toLowerCase().endsWith('@membros.invalid')
+}
+
 /** DDD + número, sem o 55 e o 0 do início; null se não tiver 10 ou 11 dígitos. */
 function dddENumero(t: string | null | undefined): { ddd: string; final8: string } | null {
   let d = String(t ?? '').replace(/\D/g, '')

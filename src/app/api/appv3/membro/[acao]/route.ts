@@ -8,7 +8,8 @@
  * POST entrar-enviar    { rol, cpf, telefone, campo_id } → 200 { otp_token, telefone_mascarado }
  * POST entrar-confirmar { otp_token, codigo }            → 200 { access_token, refresh_token, expires_at }
  *   Erros a mais: 409 CAMPO_DIFERENTE · 422 SEM_CAMPO · 400 TELEFONE_NAO_CONFERE
- *   403 CONTA_EXCLUIDA · 400 CODIGO_USADO. Limites: 5/hora por membro, 20/hora por IP.
+ *   403 CONTA_EXCLUIDA · 400 CODIGO_USADO · 409 USAR_SENHA (usuário do sistema entra com e-mail e senha)
+ *   409 SEM_EMAIL_CONTA. Limites: 5/hora por membro; por IP, 60 falhas/hora.
  *
  * Erros (corpo { error: <CODIGO>, mensagem }):
  *   401 NAO_AUTENTICADO · 403 ACESSO_RECUSADO · 409 SEM_PERFIL · 409 MEMBRO_JA_VINCULADO
@@ -29,7 +30,7 @@ import {
   codigoConfere, criarTokenOtp, ENTRADA_SEM_CONTA, escolherInstanciaWhatsApp, gerarCodigoApp, mascararTelefone, mensagemCodigo,
   membroAtivo, telefoneConfere,
 } from '@/lib/mobile/vinculoMembro';
-import { ErroEntrada, sessaoParaMembro } from '@/lib/mobile/sessaoMembro';
+import { ErroEntrada, exigirContaSemSenha, sessaoParaMembro } from '@/lib/mobile/sessaoMembro';
 
 export const dynamic = 'force-dynamic';
 type P = { params: Promise<{ acao: string }> };
@@ -45,7 +46,8 @@ const erro = (status: number, codigo: string, mensagem: string) =>
 const ok = (d: unknown) => NextResponse.json(d, { headers: CORS });
 
 const MAX_TENTATIVAS_HORA = 5;
-const MAX_TENTATIVAS_IP_HORA = 20;
+/** Por IP só contam as falhas (enviar e confirmar): Wi-Fi da igreja e CGNAT dividem IP. */
+const MAX_TENTATIVAS_IP_HORA = 60;
 const UMA_HORA_MS = 60 * 60 * 1000;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MSG_LIMITE = 'Muitas tentativas. Tente de novo em uma hora.';
@@ -228,7 +230,8 @@ async function contarPorMembro(tentativaId: string, memberId: string, soFalhas: 
 }
 
 async function entrarEnviar(ip: string | null, body: Record<string, unknown>) {
-  const tentativa = await registrarPorIp(ip, false);
+  // Por IP só as falhas contam (a linha fica sucesso=false até o código sair).
+  const tentativa = await registrarPorIp(ip, true);
   if (tentativa.estourou) return erro(429, 'LIMITE_TENTATIVAS', MSG_LIMITE);
 
   const rol = parseInt(String(body.rol ?? '').replace(/\D/g, ''), 10);
@@ -270,6 +273,10 @@ async function entrarEnviar(ip: string | null, body: Record<string, unknown>) {
   if (!telefoneConfere(telefone, [destino])) {
     return erro(400, 'TELEFONE_NAO_CONFERE', 'O telefone não confere com o do seu cadastro.');
   }
+
+  // Usuário do sistema entra com e-mail e senha: 409 USAR_SENHA antes de qualquer código.
+  const perfilAtual = await prisma.appV3Perfil.findUnique({ where: { memberId: membro.id }, select: { authUserId: true } });
+  if (perfilAtual) await exigirContaSemSenha(perfilAtual.authUserId);
 
   const instancia = await escolherInstanciaWhatsApp();
   if (!instancia) return erro(503, 'SERVICO_INDISPONIVEL', 'Serviço de mensagens temporariamente indisponível.');
@@ -394,9 +401,9 @@ export async function POST(req: NextRequest, { params }: P) {
     return acao === 'enviar-codigo' ? await enviarCodigo(uid, perfil.id, body) : await confirmar(uid, perfil.id, body);
   } catch (e) {
     if (e instanceof ErroEntrada) return erro(e.status, e.codigo, e.message);
-    // Só código e mensagem: nunca o objeto inteiro (pode carregar token ou dado do membro).
-    const x = e as { code?: string; message?: string };
-    console.error('[appv3/membro]', x?.code ?? '', x?.message ?? String(e));
+    // Só rótulo fixo, tipo e código: a mensagem do Prisma ecoa os argumentos (nome, telefone).
+    const x = e as { code?: string; name?: string };
+    console.error('[appv3/membro] erro interno', x?.name ?? '', x?.code ?? '');
     return erro(500, 'ERRO_INTERNO', 'Erro interno.');
   }
 }

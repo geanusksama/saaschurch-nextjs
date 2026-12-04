@@ -1,10 +1,10 @@
 /**
  * Conferência das funções puras do "Já sou membro" (sem banco, sem rede).
- * Rodar: npx tsx scripts/conferir-vinculo-membro.mts → "OK 8/8".
+ * Rodar: npx tsx scripts/conferir-vinculo-membro.mts → "OK 11/11".
  */
 import assert from 'node:assert/strict'
 import {
-  telefoneConfere, codigoConfere, criarTokenOtp, ENTRADA_SEM_CONTA, emailInterno,
+  telefoneConfere, codigoConfere, criarTokenOtp, ENTRADA_SEM_CONTA, emailInterno, emailEhInterno,
 } from '../src/lib/mobile/vinculoMembro'
 
 const casos: [string, () => void][] = [
@@ -21,6 +21,9 @@ const casos: [string, () => void][] = [
       { ok: false, erro: 'CODIGO_INVALIDO' },
     )],
   ['e-mail interno', () => assert.equal(emailInterno('abc'), 'membro-abc@membros.invalid')],
+  ['conta interna nunca é usuário do sistema', () => assert.equal(emailEhInterno(emailInterno('abc')), true)],
+  ['e-mail interno sem caixa', () => assert.equal(emailEhInterno(' Membro-X@MEMBROS.INVALID '), true)],
+  ['e-mail real não é interno', () => assert.equal(emailEhInterno('pastor@igreja.com.br'), false)],
 ]
 
 let passou = 0
