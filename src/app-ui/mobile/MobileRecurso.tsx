@@ -11,11 +11,11 @@
  * tela em modo compacto.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, ImagePlus, Info, Loader2, Plus, Search, Trash2, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, ImagePlus, Info, Loader2, Plus, Search, Trash2, X, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '../../components/app-ui/shared/ConfirmDialog';
 import { usePermissions } from '../../lib/usePermissions';
-import { RECURSOS, type CampoDef, type RecursoDef } from '../../lib/mobile/definicoes';
+import { RECURSOS, type AcaoDef, type CampoDef, type RecursoDef } from '../../lib/mobile/definicoes';
 import { api, enviarImagem, perfilAtual, type Pagina } from './api';
 import { JogoEditor } from './JogoEditor';
 import { Permissao } from '../../lib/permissoes/Permissao';
@@ -453,9 +453,9 @@ export function MobileRecurso({ recurso, paiId = null, compacto = false }: { rec
   const [pagina, setPagina] = useState(1);
   const [busca, setBusca] = useState('');
   const [buscaAplicada, setBuscaAplicada] = useState('');
-  const [filtros, setFiltros] = useState<Record<string, string>>({});
+  const [filtros, setFiltros] = useState<Record<string, string>>(def.filtroPadrao ?? {});
   // Com data, a lista abre no mês corrente (1º ao último dia).
-  const [mesIni, mesFim] = useMemo(() => mesCorrente(), []);
+  const [mesIni, mesFim] = useMemo((): [string, string] => (def.filtroPadrao ? ['', ''] : mesCorrente()), [def]);
   const [de, setDe] = useState(def.data ? mesIni : '');
   const [ate, setAte] = useState(def.data ? mesFim : '');
   const filtrado = Object.values(filtros).some(Boolean) || !!buscaAplicada || (def.data ? de !== mesIni || ate !== mesFim : false);
@@ -465,6 +465,11 @@ export function MobileRecurso({ recurso, paiId = null, compacto = false }: { rec
   const [editando, setEditando] = useState<Row | null | undefined>(undefined); // undefined = fechado, null = novo
   const [excluirAlvo, setExcluirAlvo] = useState<Row | null>(null);
   const [excluindo, setExcluindo] = useState(false);
+  // Ações em lote (def.acoes): multisseleção das linhas da página atual.
+  const [sel, setSel] = useState<string[]>([]);
+  const [acaoPendente, setAcaoPendente] = useState<AcaoDef | null>(null);
+  const [motivo, setMotivo] = useState('');
+  const [aplicando, setAplicando] = useState(false);
 
   // A consulta é função dos filtros; "carregando" é a consulta atual ainda
   // não ter voltado. O estado só muda quando a resposta chega.
@@ -512,6 +517,27 @@ export function MobileRecurso({ recurso, paiId = null, compacto = false }: { rec
       toast.error((e as Error).message);
     } finally {
       setExcluindo(false);
+    }
+  };
+
+  const comLote = !compacto && !!def.acoes?.length && canEdit(def.permKey);
+  const marcadas = dados.linhas.filter((r) => sel.includes(r.id as string)).map((r) => r.id as string);
+  const todasMarcadas = dados.linhas.length > 0 && marcadas.length === dados.linhas.length;
+
+  const aplicar = async (a: AcaoDef) => {
+    setAplicando(true);
+    try {
+      const r = await api<{ atualizadas: number }>(`${recurso}/acao`, { method: 'POST', body: { acao: a.chave, ids: marcadas, motivo: a.pedeMotivo ? motivo : undefined } });
+      toast.success(`${r.atualizadas} ${r.atualizadas === 1 ? 'conta atualizada' : 'contas atualizadas'}.`);
+      setAcaoPendente(null);
+      setMotivo('');
+      setSel([]);
+      void carregar();
+      window.dispatchEvent(new Event('mobile-contas-mudou'));
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setAplicando(false);
     }
   };
 
@@ -573,18 +599,47 @@ export function MobileRecurso({ recurso, paiId = null, compacto = false }: { rec
         </div>
       )}
 
+      {comLote && marcadas.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 px-3 py-2 mb-3 rounded-lg bg-purple-50 dark:bg-purple-900/20 text-sm">
+          <span className="font-semibold text-purple-800 dark:text-purple-200">{marcadas.length} {marcadas.length === 1 ? 'selecionada' : 'selecionadas'}</span>
+          <div className="flex-1" />
+          {def.acoes!.map((a) => (
+            <button key={a.chave} disabled={aplicando}
+              onClick={() => { if (a.pedeMotivo) { setMotivo(''); setAcaoPendente(a); } else void aplicar(a); }}
+              className={`flex items-center gap-1.5 h-8 px-3 rounded-lg text-white text-xs font-semibold disabled:opacity-60 ${a.perigo ? 'bg-rose-600 hover:bg-rose-700' : 'bg-emerald-600 hover:bg-emerald-700'}`}>
+              {a.perigo ? <XCircle className="w-4 h-4" /> : <CheckCircle2 className="w-4 h-4" />} {a.rotulo}
+            </button>
+          ))}
+          <button onClick={() => setSel([])} className="h-8 px-2 text-xs font-semibold text-slate-500 hover:underline">Limpar seleção</button>
+        </div>
+      )}
+
       <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="bg-slate-50 dark:bg-slate-900/40 text-xs text-slate-500">
-            <tr>{colunas.map((c) => <th key={c.col} className="text-left font-semibold px-3 py-2 whitespace-nowrap">{c.rotulo}</th>)}</tr>
+            <tr>
+              {comLote && (
+                <th className="w-9 px-3 py-2">
+                  <input type="checkbox" className="w-4 h-4 accent-purple-600" title="Selecionar a página" checked={todasMarcadas}
+                    onChange={(e) => setSel(e.target.checked ? dados.linhas.map((r) => r.id as string) : [])} />
+                </th>
+              )}
+              {colunas.map((c) => <th key={c.col} className="text-left font-semibold px-3 py-2 whitespace-nowrap">{c.rotulo}</th>)}
+            </tr>
           </thead>
           <tbody>
             {carregando && dados.linhas.length === 0 ? (
-              <tr><td colSpan={colunas.length} className="px-3 py-6 text-center text-slate-400"><Loader2 className="w-5 h-5 animate-spin inline" /></td></tr>
+              <tr><td colSpan={colunas.length + (comLote ? 1 : 0)} className="px-3 py-6 text-center text-slate-400"><Loader2 className="w-5 h-5 animate-spin inline" /></td></tr>
             ) : dados.linhas.length === 0 ? (
-              <tr><td colSpan={colunas.length} className="px-3 py-6 text-center text-slate-400">{def.vazio ?? 'Nada cadastrado.'}</td></tr>
+              <tr><td colSpan={colunas.length + (comLote ? 1 : 0)} className="px-3 py-6 text-center text-slate-400">{def.vazio ?? 'Nada cadastrado.'}</td></tr>
             ) : dados.linhas.map((r) => (
               <tr key={r.id} onClick={() => setEditando(r)} className="border-t border-slate-100 dark:border-slate-700 hover:bg-purple-50/50 dark:hover:bg-slate-700/40 cursor-pointer align-top">
+                {comLote && (
+                  <td className="w-9 px-3 py-2" onClick={(e) => e.stopPropagation()}>
+                    <input type="checkbox" className="w-4 h-4 accent-purple-600" checked={sel.includes(r.id as string)}
+                      onChange={(e) => setSel((s) => (e.target.checked ? [...s, r.id as string] : s.filter((x) => x !== r.id)))} />
+                  </td>
+                )}
                 {colunas.map((c) => <td key={c.col} className="px-3 py-2">{celula(c, r[c.col], r)}</td>)}
               </tr>
             ))}
@@ -608,6 +663,24 @@ export function MobileRecurso({ recurso, paiId = null, compacto = false }: { rec
           onFechar={() => setEditando(undefined)}
           onSalvo={(r) => { setEditando(editando === null && def.filhos?.length ? r : undefined); void carregar(); }}
           onExcluir={setExcluirAlvo} />
+      )}
+
+      {acaoPendente && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4" onClick={() => !aplicando && setAcaoPendente(null)}>
+          <div className="w-full max-w-md rounded-xl bg-white dark:bg-slate-800 p-5 shadow-2xl space-y-3" onClick={(e) => e.stopPropagation()}>
+            <h3 className="font-bold text-slate-800 dark:text-white">{acaoPendente.rotulo} {marcadas.length} {marcadas.length === 1 ? 'conta' : 'contas'}</h3>
+            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">Motivo (obrigatório)
+              <textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={3} maxLength={500} autoFocus className={`${inputCls} mt-1`} />
+            </label>
+            <div className="flex justify-end gap-2">
+              <button onClick={() => setAcaoPendente(null)} disabled={aplicando} className="h-9 px-3 rounded-lg text-sm font-semibold text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700">Cancelar</button>
+              <button onClick={() => void aplicar(acaoPendente)} disabled={aplicando || !motivo.trim()}
+                className="flex items-center gap-2 h-9 px-4 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white text-sm font-semibold">
+                {aplicando && <Loader2 className="w-4 h-4 animate-spin" />} {acaoPendente.rotulo}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       <ConfirmDialog open={!!excluirAlvo} title={`Excluir ${def.item}?`} variant="danger" loading={excluindo}

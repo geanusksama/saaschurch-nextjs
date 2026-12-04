@@ -47,6 +47,14 @@ export interface CampoDef {
   padraoDoBanco?: boolean;
 }
 
+export interface AcaoDef {
+  chave: string;
+  rotulo: string;
+  /** Pede um texto (motivo) antes de executar. */
+  pedeMotivo?: boolean;
+  perigo?: boolean;
+}
+
 export interface RecursoDef {
   chave: string;
   titulo: string;
@@ -68,6 +76,10 @@ export interface RecursoDef {
   /** Campos usados na busca por texto. */
   busca?: string[];
   vazio?: string;
+  /** Ações da lista/lote (POST /api/mobile/:recurso/acao); a lista ganha multisseleção. */
+  acoes?: AcaoDef[];
+  /** Filtros que a lista já abre aplicados (ex.: acesso = PENDENTE) e sem o período do mês. */
+  filtroPadrao?: Record<string, string>;
   /** Detalhe traz `execucao` (o que "Aprovar e executar" grava) — só solicitações. */
   execucao?: boolean;
 }
@@ -500,13 +512,20 @@ export const RECURSOS: Record<string, RecursoDef> = {
   },
   perfis: {
     chave: 'perfis', titulo: 'Contas do app', item: 'conta', permKey: 'mobile_membros',
-    filtros: ['situacao'], data: 'criadoEm',
-    busca: ['nome', 'email'], vazio: 'Ninguém criou conta no app ainda.',
+    filtros: ['acesso', 'situacao'], data: 'criadoEm', filtroPadrao: { acesso: 'PENDENTE' },
+    acoes: [
+      { chave: 'aprovar', rotulo: 'Aprovar' },
+      { chave: 'recusar', rotulo: 'Recusar', pedeMotivo: true, perigo: true },
+    ],
+    busca: ['nome', 'email'], vazio: 'Nenhuma conta nesta situação.',
     campos: [
       { col: 'nome', rotulo: 'Nome', tipo: 'texto', lista: true, leitura: true },
       { col: 'email', rotulo: 'E-mail', tipo: 'texto', lista: true, leitura: true },
       { col: 'celular', rotulo: 'Celular', tipo: 'texto', leitura: true },
       IGREJA_LEITURA,
+      { col: 'acesso', rotulo: 'Acesso', tipo: 'opcoes', lista: true, leitura: true,
+        opcoes: [['PENDENTE', 'Aguardando'], ['APROVADO', 'Aprovado'], ['RECUSADO', 'Recusado']] },
+      { col: 'acessoMotivo', rotulo: 'Motivo da decisão', tipo: 'texto', leitura: true },
       { col: 'situacao', rotulo: 'Situação', tipo: 'opcoes', lista: true, leitura: true,
         opcoes: [['MEMBRO', 'Membro vinculado'], ['VISITANTE', 'Visitante'], ['EXCLUIDA', 'Conta excluída']] },
       { col: 'criadoEm', rotulo: 'Criada em', tipo: 'dataHora', lista: true, leitura: true },

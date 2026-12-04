@@ -18,6 +18,7 @@ import { supabaseAdmin } from '@/lib/supabase-admin';
 import { RECURSOS, TIPOS_SEM_APROVACAO, type CampoDef, type RecursoDef } from './definicoes';
 import { prepararJogo, resumoJogo } from './jogoDados';
 import { planejar } from './solicitacaoExecucao';
+import { MAX_LOTE, montarAcesso } from './contaAcesso';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row = any;
@@ -442,6 +443,27 @@ export async function atualizar(chave: string, id: string, corpo: Record<string,
   const ops = [db[serv!.modelo].update({ where: { id }, data: { ...dados, ...extras.proprio } }), ...extras.ops];
   const [row] = await prisma.$transaction(ops);
   return saida(chave, { ...antes, ...row });
+}
+
+/**
+ * Aprova/recusa contas do app em lote. Cada id é procurado no escopo do painel
+ * (campo ativo e, para secretário de igreja, a própria igreja): um id de outro
+ * campo vira 404 e nada é gravado. O updateMany repete o campo no where.
+ */
+export async function aplicarAcao(
+  chave: string, corpo: Record<string, unknown>, ctx: Contexto, usuarioId: string | null,
+) {
+  const { def } = definicao(chave);
+  const acao = String(corpo.acao ?? '');
+  if (!def.acoes?.some((a) => a.chave === acao)) throw new ErroMobile('Ação desconhecida.', 404);
+  const ids = Array.isArray(corpo.ids) ? [...new Set(corpo.ids.filter((i): i is string => typeof i === 'string' && i.length > 0))] : [];
+  if (ids.length === 0) throw new ErroMobile('Selecione ao menos uma conta.');
+  if (ids.length > MAX_LOTE) throw new ErroMobile(`No máximo ${MAX_LOTE} contas por vez.`);
+  const r = montarAcesso(acao, corpo.motivo, usuarioId);
+  if ('erro' in r) throw new ErroMobile(r.erro, usuarioId ? 400 : 403);
+  for (const id of ids) await acharNoEscopo(chave, id, ctx); // 404 fora do campo/igreja
+  const { count } = await prisma.appV3Perfil.updateMany({ where: { id: { in: ids }, campoId: ctx.campoId }, data: r.dados });
+  return { ok: true, atualizadas: count, acesso: r.dados.acesso };
 }
 
 export async function excluir(chave: string, id: string, ctx: Contexto) {

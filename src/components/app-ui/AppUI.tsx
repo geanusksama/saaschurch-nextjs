@@ -715,6 +715,8 @@ export function AppUI() {
   const [fieldPassword, setFieldPassword] = useState('');
   const [switchingContext, setSwitchingContext] = useState(false);
   const [notificationCount, setNotificationCount] = useState(0);
+  // Contas do app aguardando a secretaria (item Mobile › Contas do app).
+  const [contasPendentes, setContasPendentes] = useState(0);
   const [notificationsList, setNotificationsList] = useState<any[]>([]);
   const [notificationDropdownOpen, setNotificationDropdownOpen] = useState(false);
   const notificationRef = useRef<HTMLDivElement>(null);
@@ -1220,11 +1222,35 @@ export function AppUI() {
       return notificationCount > 0 ? String(notificationCount) : '';
     }
 
+    if (item.path === '/app-ui/mobile/contas') {
+      return podeVerContas && contasPendentes > 0 ? String(contasPendentes) : '';
+    }
+
     return '';
   };
 
   const profileType: string = storedUser.profileType || 'church';
   const { canView, canCreate } = usePermissions(profileType);
+
+  // Contador do menu: pendentes do campo ativo. Mesma rota da lista (confere
+  // permissão e campo no servidor); recarrega ao trocar de tela e ao decidir.
+  const podeVerContas = canView('mobile_membros');
+  useEffect(() => {
+    if (!podeVerContas) return;
+    let vivo = true;
+    const carregar = () => {
+      const token = localStorage.getItem('mrm_token');
+      const campo = localStorage.getItem('mrm_active_field_id') || String(storedUser.campoId || '');
+      const q = `pagina=1&pageSize=10&f_acesso=PENDENTE${campo ? `&campoId=${encodeURIComponent(campo)}` : ''}`;
+      fetch(`${apiBase}/mobile/perfis?${q}`, { headers: token ? { Authorization: `Bearer ${token}` } : {}, cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => { if (vivo) setContasPendentes(Number(d?.total) || 0); })
+        .catch(() => undefined);
+    };
+    carregar();
+    window.addEventListener('mobile-contas-mudou', carregar);
+    return () => { vivo = false; window.removeEventListener('mobile-contas-mudou', carregar); };
+  }, [podeVerContas, location.pathname]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Atalhos que existem FORA do menu lateral (engrenagem ao lado do nome, itens
   // do menu do perfil, botão "Novo Membro" no topo). O menu lateral já passa
