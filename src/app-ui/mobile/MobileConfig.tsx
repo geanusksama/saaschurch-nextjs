@@ -73,8 +73,9 @@ export default function MobileConfig() {
   const abas: [string, string][] = [['mundial', 'Igreja Mundial'], ...RECURSOS_CONFIG.map((r) => [r, RECURSOS[r].titulo] as [string, string])];
 
   return (
-    <div className="p-6 text-slate-900 dark:text-slate-100">
+    <div className="flex min-h-full flex-col bg-[#f4f6f8] text-slate-900 antialiased dark:bg-slate-900 dark:text-slate-100">
       <CabecalhoMobile titulo="Configurações do app" sub={`Campo ${estado?.campo?.name ?? '…'}: sede, Igreja Mundial e chaves Pix.`} />
+      <div className="box-border flex w-full flex-1 flex-col px-3 pb-10 pt-3 md:px-7 md:pt-4">
       {erro && (
         <div className="flex items-center gap-2 px-4 py-3 mb-4 rounded-lg bg-rose-50 dark:bg-rose-900/20 text-rose-700 dark:text-rose-300 text-sm">
           <AlertTriangle className="w-4 h-4" /> {erro}
@@ -179,6 +180,7 @@ export default function MobileConfig() {
           )}
         </>
       )}
+      </div>
     </div>
   );
 }

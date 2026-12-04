@@ -11,7 +11,7 @@
  * tela em modo compacto.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, ImagePlus, Info, Loader2, Plus, Lock, Printer, Search, Trash2, X, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronDown, ImagePlus, Info, Loader2, Plus, Lock, Printer, Search, Trash2, X, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '../../components/app-ui/shared/ConfirmDialog';
 import { usePermissions } from '../../lib/usePermissions';
@@ -31,11 +31,16 @@ export const PERM_IMPRIMIR = definirPermissao({ chave: 'tela_mobile_recursos.mob
 type Row = Record<string, any>;
 
 const inputCls =
-  'w-full px-3 py-2 border border-slate-200 dark:border-slate-600 rounded-lg text-sm bg-white dark:bg-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500';
+  'w-full px-3 py-2 border-[1.5px] border-slate-200 dark:border-slate-600 rounded-xl text-sm bg-white dark:bg-slate-700 text-slate-900 dark:text-white outline-none focus:border-slate-900 dark:focus:border-slate-300';
 
 /** Controles da barra de filtros: altura fixa, largura do conteúdo. */
 const filtroCls =
-  'h-9 px-2.5 border border-slate-200 dark:border-slate-600 rounded-lg text-sm bg-white dark:bg-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500 shrink-0';
+  'h-11 px-3 border-[1.5px] border-slate-200 dark:border-slate-600 rounded-xl text-sm font-semibold bg-white dark:bg-slate-800 text-slate-900 dark:text-white outline-none focus:border-slate-900 dark:focus:border-slate-300 shrink-0';
+
+/** Visual das telas de consulta (Contas do app, Membros): botões de página e cabeçalho da tabela. */
+const botaoPaginaCls =
+  'h-[34px] rounded-[10px] border border-slate-200 bg-white px-3 text-[13px] font-semibold text-slate-700 hover:border-slate-900 disabled:pointer-events-none disabled:text-slate-400 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200';
+const thCls = 'px-4 py-3 text-left text-xs font-bold uppercase tracking-[.04em] whitespace-nowrap';
 
 /** Primeiro e último dia do mês corrente (AAAA-MM-DD, fuso do navegador). */
 function mesCorrente(): [string, string] {
@@ -171,7 +176,7 @@ function Campo({ c, valor, onChange, pasta, paiId, travado, valores }: {
   if (c.leitura) {
     let mostra: React.ReactNode = celula(c, valor, valores);
     if (c.tipo === 'json' && valor != null) mostra = <pre className="text-xs whitespace-pre-wrap bg-slate-50 dark:bg-slate-900 rounded-lg p-2 max-h-60 overflow-auto">{JSON.stringify(valor, null, 2)}</pre>;
-    if (c.tipo === 'url' && valor) mostra = <a href={String(valor)} target="_blank" rel="noreferrer" className="text-purple-600 underline break-all">Abrir</a>;
+    if (c.tipo === 'url' && valor) mostra = <a href={String(valor)} target="_blank" rel="noreferrer" className="text-slate-900 dark:text-white underline break-all">Abrir</a>;
     if (c.tipo === 'textoLongo' && valor) mostra = <span className="whitespace-pre-line">{String(valor)}</span>;
     return (
       <div>
@@ -202,7 +207,7 @@ function Campo({ c, valor, onChange, pasta, paiId, travado, valores }: {
     case 'bool':
       entrada = (
         <label className="inline-flex items-center gap-2 text-sm cursor-pointer">
-          <input type="checkbox" className="w-4 h-4 accent-purple-600" checked={Boolean(valor)} disabled={desab} onChange={(e) => onChange(e.target.checked)} />
+          <input type="checkbox" className="w-4 h-4 accent-slate-900" checked={Boolean(valor)} disabled={desab} onChange={(e) => onChange(e.target.checked)} />
           {c.rotulo}
         </label>
       );
@@ -410,10 +415,10 @@ function Editor({ def, inicial, paiId, podeEditar, podeExcluir, onFechar, onSalv
   const idAtual = novo ? null : (inicial!.id as string);
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/40" onClick={onFechar}>
-      <div className="w-full max-w-xl h-full bg-white dark:bg-slate-800 shadow-2xl flex flex-col" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center gap-3 px-5 py-4 border-b border-slate-200 dark:border-slate-700">
-          <h2 className="flex-1 font-bold text-slate-800 dark:text-white">{novo ? `Novo(a) ${def.item}` : cap(def.item)}</h2>
+    <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/40" onClick={onFechar}>
+      <div className="w-full max-w-xl h-full bg-white dark:bg-slate-800 shadow-[-20px_0_50px_-20px_rgba(15,23,42,.35)] flex flex-col" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center gap-3 px-[22px] py-5 border-b border-[#eef2f6] dark:border-slate-700">
+          <h2 className="flex-1 text-lg font-extrabold text-slate-900 dark:text-white">{novo ? `Novo(a) ${def.item}` : cap(def.item)}</h2>
           <button onClick={onFechar} className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700" title="Fechar"><X className="w-5 h-5" /></button>
         </div>
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
@@ -446,7 +451,7 @@ function Editor({ def, inicial, paiId, podeEditar, podeExcluir, onFechar, onSalv
           <button onClick={onFechar} className="px-4 py-2 rounded-lg text-sm font-semibold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700">Fechar</button>
           {(novo || podeEditar) && def.campos.some((c) => !c.leitura) && (
             <Permissao chave="tela_mobile_recursos.mobile_recurso.salvar" rotulo="Salvar — Mobile Recurso" herda="tela_mobile_recursos.view">
-              <button onClick={salvar} disabled={salvando} className="flex items-center gap-2 px-4 py-2 rounded-lg bg-purple-600 hover:bg-purple-700 disabled:opacity-60 text-white text-sm font-semibold">
+              <button onClick={salvar} disabled={salvando} className="flex items-center gap-2 h-10 px-5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white text-sm font-bold dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200">
                 {salvando && <Loader2 className="w-4 h-4 animate-spin" />} Salvar
               </button>
             </Permissao>
@@ -647,18 +652,18 @@ export function MobileRecurso({ recurso, paiId = null, compacto = false }: { rec
 
   return (
     <div>
-      {/* Uma linha só: busca, filtros, período e botões; em tela estreita rola para o lado. */}
-      <div className={`flex items-center gap-2 ${compacto ? 'mb-2' : 'mb-3 overflow-x-auto pb-1'}`}>
+      {/* Busca, filtros, período e botões; em tela estreita quebram linha. */}
+      <div className={`flex items-center gap-2 ${compacto ? 'mb-2' : 'mb-3 flex-wrap'}`}>
         {compacto ? (
           <h3 className="flex-1 text-sm font-bold text-slate-700 dark:text-slate-200">{def.titulo} <span className="text-slate-400 font-normal">({dados.total})</span></h3>
         ) : (
           <>
             {def.busca?.length ? (
-              <div className="relative shrink-0 w-56">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+              <div className="relative min-w-[220px] flex-[1_1_280px]">
+                <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-500" strokeWidth={2} />
                 <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar… (Enter)"
                   onKeyDown={(e) => { if (e.key === 'Enter') { setPagina(1); setBuscaAplicada(busca.trim()); } }}
-                  className={`${filtroCls} w-full pl-9`} />
+                  className="h-[52px] w-full rounded-2xl border-[1.5px] border-slate-200 bg-white pl-12 pr-3.5 text-[15px] text-slate-900 outline-none placeholder:text-slate-400 focus:border-slate-900 focus:shadow-[0_0_0_4px_rgba(15,23,42,.08)] dark:border-slate-600 dark:bg-slate-800 dark:text-white dark:focus:border-slate-300" />
               </div>
             ) : null}
             {camposFiltro.map((c) => (
@@ -666,7 +671,7 @@ export function MobileRecurso({ recurso, paiId = null, compacto = false }: { rec
                 onChange={(v) => { setPagina(1); setFiltros((f) => ({ ...f, [c.col]: v })); }} />
             ))}
             {def.data && (
-              <div className="flex items-center gap-1 text-xs text-slate-500 shrink-0">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 shrink-0">
                 <span>De</span>
                 <input type="date" value={de} onChange={(e) => { setPagina(1); setDe(e.target.value); }} className={filtroCls} />
                 <span>até</span>
@@ -675,7 +680,7 @@ export function MobileRecurso({ recurso, paiId = null, compacto = false }: { rec
             )}
             {filtrado && (
               <button type="button" onClick={() => { setFiltros({}); setDe(def.data ? mesIni : ''); setAte(def.data ? mesFim : ''); setBusca(''); setBuscaAplicada(''); setPagina(1); }}
-                className="h-9 px-2.5 rounded-lg text-xs font-semibold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700 shrink-0 whitespace-nowrap">
+                className="h-11 px-3 rounded-xl text-sm font-semibold text-slate-600 hover:bg-white hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 shrink-0 whitespace-nowrap">
                 Limpar filtros
               </button>
             )}
@@ -685,14 +690,14 @@ export function MobileRecurso({ recurso, paiId = null, compacto = false }: { rec
         {!compacto && (
           <button type="button" data-sem-permissao="bloqueado por usePode(PERM_IMPRIMIR): sem a chave aparece com cadeado e avisa" aria-disabled={!podeImprimir} disabled={imprimindo || dados.total === 0} title={podeImprimir ? 'Imprimir' : 'Sem permissão para imprimir'}
             onClick={() => { if (!podeImprimir) { toast.error('Sem permissão para imprimir.'); return; } setImpressaoAberta(true); }}
-            className={`flex items-center gap-1.5 h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-600 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50 shrink-0 whitespace-nowrap ${!podeImprimir ? 'opacity-50 cursor-not-allowed' : ''}`}>
+            className={`flex items-center gap-2 h-11 px-3.5 rounded-xl border-[1.5px] border-slate-200 bg-white dark:border-slate-600 dark:bg-slate-800 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:border-slate-900 disabled:opacity-50 shrink-0 whitespace-nowrap ${!podeImprimir ? 'opacity-50 cursor-not-allowed' : ''}`}>
             {imprimindo ? <Loader2 className="w-4 h-4 animate-spin" /> : !podeImprimir ? <Lock className="w-4 h-4" /> : <Printer className="w-4 h-4" />} Imprimir
           </button>
         )}
         {podeCriar && (
           <Permissao chave="tela_mobile_recursos.mobile_recurso.adicionar" rotulo="Adicionar — Mobile Recurso" herda="tela_mobile_recursos.view">
             <button onClick={() => setEditando(null)}
-              className={`flex items-center gap-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white font-semibold shrink-0 whitespace-nowrap ${compacto ? 'px-2.5 py-1 text-xs' : 'h-9 px-4 text-sm'}`}>
+              className={`flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white font-bold shrink-0 whitespace-nowrap dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200 ${compacto ? 'rounded-lg px-2.5 py-1 text-xs' : 'h-11 rounded-xl px-4 text-sm'}`}>
               <Plus className="w-4 h-4" /> {compacto ? 'Adicionar' : `Novo(a) ${def.item}`}
             </button>
           </Permissao>
@@ -700,19 +705,19 @@ export function MobileRecurso({ recurso, paiId = null, compacto = false }: { rec
       </div>
 
       {!compacto && def.aviso && (
-        <div className="flex items-start gap-2 px-4 py-3 mb-3 rounded-lg bg-purple-50 dark:bg-purple-900/20 text-purple-800 dark:text-purple-200 text-sm">
+        <div className="flex items-start gap-2 px-4 py-3 mb-3 rounded-2xl border border-[#e8ecf1] bg-white dark:border-slate-700 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-sm">
           <Info className="w-4 h-4 flex-shrink-0 mt-0.5" /> {def.aviso}
         </div>
       )}
       {erro && (
-        <div className="flex items-center gap-2 px-4 py-3 mb-3 rounded-lg bg-rose-50 dark:bg-rose-900/20 text-rose-700 dark:text-rose-300 text-sm">
+        <div className="flex items-center gap-2 px-4 py-3 mb-3 rounded-2xl border border-red-200 bg-red-50 dark:border-red-900 dark:bg-red-950/30 text-red-700 dark:text-red-300 text-sm">
           <AlertTriangle className="w-4 h-4 flex-shrink-0" /> {erro}
         </div>
       )}
 
       {comLote && marcadas.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 px-3 py-2 mb-3 rounded-lg bg-purple-50 dark:bg-purple-900/20 text-sm">
-          <span className="font-semibold text-purple-800 dark:text-purple-200">{marcadas.length} {marcadas.length === 1 ? 'selecionada' : 'selecionadas'}</span>
+        <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 mb-3 rounded-2xl border border-[#e8ecf1] bg-white dark:border-slate-700 dark:bg-slate-800 text-sm">
+          <span className="font-bold">{marcadas.length} {marcadas.length === 1 ? 'selecionada' : 'selecionadas'}</span>
           <div className="flex-1" />
           {def.acoes!.map((a) => (
             <button key={a.chave} disabled={aplicando}
@@ -721,49 +726,60 @@ export function MobileRecurso({ recurso, paiId = null, compacto = false }: { rec
                 if (!podeAgir) { toast.error(`Sem permissão para ${a.rotulo.toLowerCase()} ${def.titulo.toLowerCase()}.`); return; }
                 if (a.pedeMotivo) { setMotivo(''); setAcaoPendente(a); } else void aplicar(a);
               }}
-              className={`flex items-center gap-1.5 h-8 px-3 rounded-lg text-white text-xs font-semibold disabled:opacity-60 ${!podeAgir ? 'opacity-50 cursor-not-allowed ' : ''}${a.perigo ? 'bg-rose-600 hover:bg-rose-700' : 'bg-emerald-600 hover:bg-emerald-700'}`}>
+              className={`flex items-center gap-2 h-10 px-3.5 rounded-[10px] text-white text-sm font-semibold disabled:opacity-60 ${!podeAgir ? 'opacity-50 cursor-not-allowed ' : ''}${a.perigo ? 'bg-red-600 hover:bg-red-700' : 'bg-emerald-600 hover:bg-emerald-700'}`}>
               {!podeAgir ? <Lock className="w-4 h-4" /> : a.perigo ? <XCircle className="w-4 h-4" /> : <CheckCircle2 className="w-4 h-4" />} {a.rotulo}
             </button>
           ))}
-          <button onClick={() => setSel([])} className="h-8 px-2 text-xs font-semibold text-slate-500 hover:underline">Limpar seleção</button>
+          <button onClick={() => setSel([])} className="h-10 px-2 text-sm font-semibold text-slate-500 hover:underline">Limpar seleção</button>
         </div>
       )}
 
       <div className="mb-2">
         <AvisoFiltrosColuna tabela={tabela} total={dados.linhas.length} filtradas={linhasVisiveis.length} nota="filtram só as linhas desta página" />
       </div>
-      <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-x-auto">
+      <section className={`relative overflow-hidden border border-[#e8ecf1] bg-white dark:border-slate-700 dark:bg-slate-800 ${compacto ? 'rounded-xl' : 'rounded-[18px] md:rounded-[22px]'}`}>
+      {!compacto && carregando && dados.linhas.length > 0 && (
+        <div className="absolute inset-0 z-20 flex items-start justify-center bg-white/60 pt-24 backdrop-blur-[1px] dark:bg-slate-900/60">
+          <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-600 shadow-md dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+            <Loader2 className="h-4 w-4 animate-spin" /> Atualizando lista...
+          </div>
+        </div>
+      )}
+      <div className="overflow-x-auto">
         <table className="w-full text-sm">
-          <thead className="bg-slate-50 dark:bg-slate-900/40 text-xs text-slate-500">
+          <thead className="border-b border-[#eef2f6] bg-slate-50 text-slate-500 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-400">
             <tr>
               {comLote && (
-                <th className="w-9 px-3 py-2">
-                  <input type="checkbox" className="w-4 h-4 accent-purple-600" title="Selecionar a página" checked={todasMarcadas}
+                <th className="w-10 px-4 py-3">
+                  <input type="checkbox" className="w-4 h-4 accent-slate-900" title="Selecionar a página" checked={todasMarcadas}
                     onChange={(e) => setSel(e.target.checked ? linhasVisiveis.map((r) => r.id as string) : [])} />
                 </th>
               )}
               {visiveis.map((c) => (
-                <th key={c.col} className="text-left font-semibold px-3 py-2 whitespace-nowrap">
+                <th key={c.col} className={thCls}>
                   <CabecalhoFiltro tabela={tabela} colunaId={c.col} aviso={`Filtra e ordena as ${dados.linhas.length} linhas desta página.`} alinhar={c.tipo === 'numero' || c.tipo === 'dinheiro' ? 'direita' : 'esquerda'} />
                 </th>
               ))}
-              <th className="w-9 px-1 py-2 text-right"><EngrenagemColunas tabela={tabela} /></th>
+              <th className="w-10 px-2 py-3 text-right"><EngrenagemColunas tabela={tabela} /></th>
             </tr>
           </thead>
           <tbody>
             {carregando && dados.linhas.length === 0 ? (
-              <tr><td colSpan={visiveis.length + 1 + (comLote ? 1 : 0)} className="px-3 py-6 text-center text-slate-400"><Loader2 className="w-5 h-5 animate-spin inline" /></td></tr>
+              <tr><td colSpan={visiveis.length + 1 + (comLote ? 1 : 0)} className="px-6 py-14 text-center text-slate-400"><Loader2 className="w-5 h-5 animate-spin inline" /></td></tr>
             ) : linhasVisiveis.length === 0 ? (
-              <tr><td colSpan={visiveis.length + 1 + (comLote ? 1 : 0)} className="px-3 py-6 text-center text-slate-400">{dados.linhas.length > 0 ? 'Nenhuma linha desta página passa nos filtros de coluna.' : def.vazio ?? 'Nada cadastrado.'}</td></tr>
+              <tr><td colSpan={visiveis.length + 1 + (comLote ? 1 : 0)} className="px-6 py-14 text-center">
+                <span className="block text-base font-bold text-slate-900 dark:text-white">{dados.linhas.length > 0 ? 'Nenhuma linha desta página passa nos filtros de coluna.' : def.vazio ?? 'Nada cadastrado.'}</span>
+                {filtrado && dados.linhas.length === 0 && <span className="mt-1 block text-sm text-slate-500 dark:text-slate-400">Tente outro termo ou remova algum filtro.</span>}
+              </td></tr>
             ) : linhasVisiveis.map((r) => (
-              <tr key={r.id} onClick={() => setEditando(r)} className="border-t border-slate-100 dark:border-slate-700 hover:bg-purple-50/50 dark:hover:bg-slate-700/40 cursor-pointer align-top">
+              <tr key={r.id} onClick={() => setEditando(r)} className="border-t border-[#f1f5f9] first:border-t-0 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/40 cursor-pointer align-top transition-colors">
                 {comLote && (
-                  <td className="w-9 px-3 py-2" onClick={(e) => e.stopPropagation()}>
-                    <input type="checkbox" className="w-4 h-4 accent-purple-600" checked={sel.includes(r.id as string)}
+                  <td className="w-10 px-4 py-3" onClick={(e) => e.stopPropagation()}>
+                    <input type="checkbox" className="w-4 h-4 accent-slate-900" checked={sel.includes(r.id as string)}
                       onChange={(e) => setSel((s) => (e.target.checked ? [...s, r.id as string] : s.filter((x) => x !== r.id)))} />
                   </td>
                 )}
-                {visiveis.map((c) => <td key={c.col} className="px-3 py-2">{celula(c, r[c.col], r)}</td>)}
+                {visiveis.map((c, i) => <td key={c.col} className={`px-4 py-3 ${i === 0 ? 'text-[15px] font-bold' : 'text-[13px] text-slate-700 dark:text-slate-300'}`}>{celula(c, r[c.col], r)}</td>)}
                 <td />
               </tr>
             ))}
@@ -771,16 +787,34 @@ export function MobileRecurso({ recurso, paiId = null, compacto = false }: { rec
         </table>
       </div>
 
+      {/* Rodapé no padrão das telas de consulta: contagem, linhas por página e páginas. */}
       {!compacto && (
-        <div className="flex flex-wrap items-center justify-end gap-2 mt-3 text-sm text-slate-500">
-          <span>{dados.total} {dados.total === 1 ? 'registro' : 'registros'} · página {Math.min(pagina, paginas)} de {paginas}</span>
-          <select value={tamanho} onChange={(e) => { setPagina(1); setTamanho(Number(e.target.value)); }} className={filtroCls} title="Linhas por página">
-            {TAMANHOS.map((n) => <option key={n} value={n}>{n} por página</option>)}
-          </select>
-          <button disabled={pagina <= 1} onClick={() => setPagina((p) => p - 1)} className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-600 disabled:opacity-40"><ChevronLeft className="w-4 h-4" /></button>
-          <button disabled={pagina >= paginas} onClick={() => setPagina((p) => p + 1)} className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-600 disabled:opacity-40"><ChevronRight className="w-4 h-4" /></button>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#eef2f6] px-5 py-3.5 text-[13px] text-slate-500 dark:border-slate-700 dark:text-slate-400">
+          <span>
+            {dados.total} {dados.total === 1 ? 'registro' : 'registros'} · página {Math.min(pagina, paginas)} de {paginas}
+            {dados.linhas.length > 0 ? ` · exibindo ${(dados.pagina - 1) * dados.pageSize + 1} a ${(dados.pagina - 1) * dados.pageSize + dados.linhas.length}` : ''}
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="flex items-center gap-2">
+              <span className="hidden sm:inline">Linhas por página</span>
+              <span className="relative">
+                <select value={tamanho} onChange={(e) => { setPagina(1); setTamanho(Number(e.target.value)); }} title="Linhas por página"
+                  className="h-[34px] appearance-none rounded-[10px] border border-slate-200 bg-white pl-3 pr-8 text-[13px] font-semibold text-slate-700 outline-none focus:border-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">
+                  {TAMANHOS.map((n) => <option key={n} value={n}>{n}</option>)}
+                </select>
+                <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+              </span>
+            </label>
+            <button type="button" disabled={pagina <= 1} onClick={() => setPagina((p) => p - 1)} className={botaoPaginaCls}>Anterior</button>
+            <span className="flex h-[34px] min-w-[34px] items-center justify-center rounded-[10px] bg-slate-900 px-2.5 text-[13px] font-bold text-white dark:bg-white dark:text-slate-900">
+              {Math.min(pagina, paginas)}
+            </span>
+            <span className="text-[13px]">de {paginas}</span>
+            <button type="button" disabled={pagina >= paginas} onClick={() => setPagina((p) => p + 1)} className={botaoPaginaCls}>Próxima</button>
+          </div>
         </div>
       )}
+      </section>
 
       {impressaoAberta && (
         <PrintModal
@@ -803,7 +837,7 @@ export function MobileRecurso({ recurso, paiId = null, compacto = false }: { rec
 
       {acaoPendente && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4" onClick={() => !aplicando && setAcaoPendente(null)}>
-          <div className="w-full max-w-md rounded-xl bg-white dark:bg-slate-800 p-5 shadow-2xl space-y-3" onClick={(e) => e.stopPropagation()}>
+          <div className="w-full max-w-md rounded-[18px] bg-white dark:bg-slate-800 p-5 shadow-2xl space-y-3" onClick={(e) => e.stopPropagation()}>
             <h3 className="font-bold text-slate-800 dark:text-white">{acaoPendente.rotulo} {marcadas.length} {marcadas.length === 1 ? 'conta' : 'contas'}</h3>
             <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">Motivo (obrigatório)
               <textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={3} maxLength={500} autoFocus className={`${inputCls} mt-1`} />
@@ -811,7 +845,7 @@ export function MobileRecurso({ recurso, paiId = null, compacto = false }: { rec
             <div className="flex justify-end gap-2">
               <button onClick={() => setAcaoPendente(null)} disabled={aplicando} className="h-9 px-3 rounded-lg text-sm font-semibold text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700">Cancelar</button>
               <button onClick={() => void aplicar(acaoPendente)} disabled={aplicando || !motivo.trim()}
-                className="flex items-center gap-2 h-9 px-4 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white text-sm font-semibold">
+                className="flex items-center gap-2 h-10 px-4 rounded-[10px] bg-red-600 hover:bg-red-700 disabled:opacity-60 text-white text-sm font-semibold">
                 {aplicando && <Loader2 className="w-4 h-4 animate-spin" />} {acaoPendente.rotulo}
               </button>
             </div>

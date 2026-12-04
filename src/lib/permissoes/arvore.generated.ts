@@ -1950,6 +1950,12 @@ export const COMPONENTES_PERMISSAO: DefPermissao[] = [
     "arquivo": "src/app-ui/mobile/MobileConfig.tsx"
   },
   {
+    "chave": "mobile_painel.painel.dashboard",
+    "rotulo": "Dashboard de uso do app",
+    "herda": "mobile_painel.view",
+    "arquivo": "src/app-ui/mobile/MobilePainel.tsx"
+  },
+  {
     "chave": "notifications.notifications.editar",
     "rotulo": "Editar — Notifications",
     "herda": "notifications.view",
