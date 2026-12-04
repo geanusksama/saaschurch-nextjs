@@ -1,0 +1,15 @@
+<!-- Modelo do e-mail "Esqueci minha senha" do Supabase Auth (GoTrue) de cada
+     igreja. Lido por GOTRUE_MAILER_TEMPLATES_RECOVERY no Coolify. O app pede
+     o código de 6 dígitos (appv3, decisão D-19); não há link. -->
+<div style="font-family:Arial,Helvetica,sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#1e293b">
+  <h2 style="margin:0 0 16px;font-size:20px">Código para criar uma nova senha</h2>
+  <p style="margin:0 0 16px;font-size:15px;line-height:1.5">
+    Recebemos um pedido para trocar a senha da sua conta no aplicativo da igreja.
+    Digite este código no app:
+  </p>
+  <p style="margin:0 0 16px;font-size:32px;font-weight:bold;letter-spacing:6px;text-align:center;background:#f1f5f9;border-radius:8px;padding:16px">{{ .Token }}</p>
+  <p style="margin:0 0 8px;font-size:13px;color:#64748b;line-height:1.5">
+    Se você não pediu a troca de senha, ignore este e-mail: sua senha continua a mesma.
+  </p>
+  <p style="margin:16px 0 0;font-size:12px;color:#94a3b8">Mensagem automática, não responda.</p>
+</div>
