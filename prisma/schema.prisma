@@ -5029,12 +5029,23 @@ model AppV3LojaDestaque {
 
 model AppV3TentativaVinculo {
   id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  authUserId String   @map("auth_user_id") @db.Uuid
+  authUserId String?  @map("auth_user_id") @db.Uuid
+  memberId   String?  @map("member_id") @db.Uuid
+  ip         String?
   sucesso    Boolean  @default(false)
   criadoEm   DateTime @default(now()) @map("criado_em") @db.Timestamptz(6)
 
   @@index([authUserId, criadoEm], map: "appv3_tentativas_vinculo_user_idx")
+  @@index([memberId, criadoEm], map: "appv3_tentativas_vinculo_membro_idx")
+  @@index([ip, criadoEm], map: "appv3_tentativas_vinculo_ip_idx")
   @@map("appv3_tentativas_vinculo")
+}
+
+model AppV3CodigoUsado {
+  hash    String   @id
+  usadoEm DateTime @default(now()) @map("usado_em") @db.Timestamptz(6)
+
+  @@map("appv3_codigos_usados")
 }
 
 model AppV3Status {
