@@ -4697,6 +4697,7 @@ model AppV3Perfil {
 
   @@index([campoId], map: "appv3_perfis_campo_idx")
   @@index([churchId], map: "appv3_perfis_church_idx")
+  @@index([campoId, acesso], map: "appv3_perfis_acesso_idx")
   @@map("appv3_perfis")
 }
 
