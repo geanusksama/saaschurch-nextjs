@@ -143,13 +143,13 @@ function AbaContas({ aba, novas, onTrocar, onMudou }: { aba: AbaChave; novas: nu
   const qtdFiltros = [situacao, de || ate].filter(Boolean).length;
   const temFiltroLimpavel = qtdFiltros > 0 || q.trim() !== '';
 
-  // Indicadores: contam as contas da página carregada (o Total é da consulta inteira).
-  const contagem = (fn: (r: Row) => boolean) => linhas.filter(fn).length;
+  // Indicadores: todos descrevem a consulta inteira (o servidor devolve `resumo`).
+  const resumo = dados.resumo;
   const cartoes = [
-    { rotulo: 'Total', valor: dados.total, Icone: Users, cor: 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200', dica: 'Contas da consulta, na aba atual' },
-    { rotulo: 'Usuários do sistema', valor: contagem((r) => !!r.usuarioSistema), Icone: ShieldCheck, cor: 'bg-[#e0f2fe] text-[#075985]', dica: 'Contas da página carregada' },
-    { rotulo: 'Membros vinculados', valor: contagem((r) => r.situacao === 'MEMBRO'), Icone: UserCheck, cor: 'bg-[#dcfce7] text-[#166534]', dica: 'Contas da página carregada' },
-    { rotulo: 'Visitantes', valor: contagem((r) => r.situacao === 'VISITANTE'), Icone: UserRound, cor: 'bg-[#fef3c7] text-[#92400e]', dica: 'Contas da página carregada' },
+    { rotulo: 'Total', valor: dados.total, Icone: Users, cor: 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200' },
+    { rotulo: 'Usuários do sistema', valor: resumo?.usuariosSistema ?? 0, Icone: ShieldCheck, cor: 'bg-[#e0f2fe] text-[#075985]' },
+    { rotulo: 'Membros vinculados', valor: resumo?.membros ?? 0, Icone: UserCheck, cor: 'bg-[#dcfce7] text-[#166534]' },
+    { rotulo: 'Visitantes', valor: resumo?.visitantes ?? 0, Icone: UserRound, cor: 'bg-[#fef3c7] text-[#92400e]' },
   ];
 
   const aplicar = async (acao: 'aprovar' | 'recusar') => {
@@ -318,8 +318,8 @@ function AbaContas({ aba, novas, onTrocar, onMudou }: { aba: AbaChave; novas: nu
             </button>
           </div>
           <CartoesTotais>
-            {cartoes.map(({ rotulo, valor, Icone, cor, dica }) => (
-              <div key={rotulo} title={dica} className={cartaoCls}>
+            {cartoes.map(({ rotulo, valor, Icone, cor }) => (
+              <div key={rotulo} className={cartaoCls}>
                 <span className={`grid h-[38px] w-[38px] flex-none place-items-center rounded-xl ${cor}`}>
                   <Icone className="h-[19px] w-[19px]" strokeWidth={1.8} />
                 </span>

@@ -51,4 +51,4 @@ export async function enviarImagem(arquivo: File, pasta: string): Promise<string
   return (dados as { url: string }).url;
 }
 
-export interface Pagina<T> { linhas: T[]; total: number; pagina: number; pageSize: number }
+export interface Pagina<T> { linhas: T[]; total: number; pagina: number; pageSize: number; resumo?: { membros: number; visitantes: number; usuariosSistema: number } }

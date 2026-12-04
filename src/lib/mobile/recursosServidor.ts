@@ -354,25 +354,46 @@ async function rotularMinisterios(def: RecursoDef, linhas: Record<string, unknow
  * deleted_at nulo, profile_type <> 'pending'). E-mail interno @membros.invalid
  * nunca conta. Uma consulta só por página.
  */
-async function marcarUsuariosSistema(linhas: Record<string, unknown>[]) {
-  const emails = [...new Set(linhas
-    .map((l) => (typeof l.email === 'string' ? l.email.trim().toLowerCase() : ''))
-    .filter((e) => e && !e.endsWith('@membros.invalid')))];
+async function emailsDeSistema(emails: string[]): Promise<Set<string>> {
   const achados = new Set<string>();
-  if (emails.length) {
-    const users = await prisma.user.findMany({
-      where: {
-        OR: emails.map((e) => ({ email: { equals: e, mode: 'insensitive' as const } })),
-        isActive: true, deletedAt: null, profileType: { not: 'pending' },
-      },
-      select: { email: true },
-    });
-    for (const u of users) achados.add(u.email.toLowerCase());
-  }
+  if (!emails.length) return achados;
+  // lower(email) = ANY(lista): uma consulta, sem OR gigante (a lista pode ter milhares).
+  const users = await prisma.$queryRaw<{ email: string }[]>`
+    SELECT lower(email) AS email FROM users
+    WHERE lower(email) = ANY(${emails}::text[])
+      AND is_active = true AND deleted_at IS NULL AND profile_type IS DISTINCT FROM 'pending'`;
+  for (const u of users) achados.add(u.email);
+  return achados;
+}
+
+const emailReal = (v: unknown) => {
+  const e = typeof v === 'string' ? v.trim().toLowerCase() : '';
+  return e && !e.endsWith('@membros.invalid') ? e : '';
+};
+
+async function marcarUsuariosSistema(linhas: Record<string, unknown>[]) {
+  const achados = await emailsDeSistema([...new Set(linhas.map((l) => emailReal(l.email)).filter(Boolean))]);
   for (const l of linhas) {
-    const e = typeof l.email === 'string' ? l.email.trim().toLowerCase() : '';
-    l.usuarioSistema = !!e && !e.endsWith('@membros.invalid') && achados.has(e);
+    const e = emailReal(l.email);
+    l.usuarioSistema = !!e && achados.has(e);
   }
+}
+
+/**
+ * Números da consulta inteira (não só da página) para os cartões de Contas do
+ * app. Usuários do sistema: e-mails distintos do conjunto filtrado (teto de
+ * 5000, só a coluna e-mail) e uma consulta em users; cada conta com e-mail de
+ * usuário conta uma vez.
+ */
+async function resumoPerfis(where: Row) {
+  const [membros, visitantes, emails] = await Promise.all([
+    db.appV3Perfil.count({ where: { AND: [where, { memberId: { not: null }, excluidoEm: null }] } }),
+    db.appV3Perfil.count({ where: { AND: [where, { memberId: null, excluidoEm: null }] } }),
+    db.appV3Perfil.findMany({ where, select: { email: true }, take: 5000 }),
+  ]);
+  const lista: string[] = emails.map((r: Row) => emailReal(r.email));
+  const achados = await emailsDeSistema([...new Set(lista.filter(Boolean))]);
+  return { membros, visitantes, usuariosSistema: lista.filter((e: string) => e && achados.has(e)).length };
 }
 
 export async function listar(chave: string, ctx: Contexto, sp: URLSearchParams) {
@@ -426,7 +447,10 @@ export async function listar(chave: string, ctx: Contexto, sp: URLSearchParams) 
   ]);
   const saidas = linhas.map((r: Row) => saida(chave, r));
   await rotularMinisterios(def, saidas);
-  if (chave === 'perfis') await marcarUsuariosSistema(saidas);
+  if (chave === 'perfis') {
+    await marcarUsuariosSistema(saidas);
+    return { linhas: saidas, total, pagina, pageSize: tamanho, resumo: await resumoPerfis(where) };
+  }
   return { linhas: saidas, total, pagina, pageSize: tamanho };
 }
 
