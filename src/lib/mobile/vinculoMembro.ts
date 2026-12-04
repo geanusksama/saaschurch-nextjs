@@ -69,3 +69,33 @@ export function codigoConfere(token: string, codigo: string, authUid: string): R
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return { ok: false, erro: 'CODIGO_INVALIDO' }
   return { ok: true, memberId: member_id }
 }
+
+/**
+ * Valor de `auth_uid` no token da entrada sem conta. O `confirmar` antigo compara
+ * com o uuid do usuário logado, então nunca aceita este token (e vice-versa).
+ */
+export const ENTRADA_SEM_CONTA = 'entrada-membro'
+
+/** E-mail interno da conta de auth de quem entrou só pelo código (nunca recebe e-mail: TLD .invalid). */
+export function emailInterno(memberId: string): string {
+  return `membro-${memberId}@membros.invalid`
+}
+
+/** DDD + número, sem o 55 e o 0 do início; null se não tiver 10 ou 11 dígitos. */
+function dddENumero(t: string | null | undefined): { ddd: string; final8: string } | null {
+  let d = String(t ?? '').replace(/\D/g, '')
+  if (d.length >= 12 && d.startsWith('55')) d = d.slice(2)
+  d = d.replace(/^0+/, '')
+  if (d.length !== 10 && d.length !== 11) return null
+  return { ddd: d.slice(0, 2), final8: d.slice(-8) }
+}
+
+/** O telefone digitado bate com algum do cadastro: mesmo DDD e mesmos 8 últimos dígitos (com ou sem o 9). */
+export function telefoneConfere(digitado: string, cadastrados: (string | null)[]): boolean {
+  const a = dddENumero(digitado)
+  if (!a) return false
+  return cadastrados.some((c) => {
+    const b = dddENumero(c)
+    return !!b && b.ddd === a.ddd && b.final8 === a.final8
+  })
+}
