@@ -75,3 +75,24 @@ export function validateCpf(raw: string): boolean {
   if (r === 10 || r === 11) r = 0
   return r === parseInt(digits[10])
 }
+
+/** Como verifyToken, mas diz POR QUE falhou (expirado x inválido) — o app mostra mensagens diferentes. */
+export function verifyTokenDetalhado<T = Record<string, unknown>>(
+  token: string,
+): { ok: true; payload: T } | { ok: false; motivo: 'expirado' | 'invalido' } {
+  try {
+    const dot = token.lastIndexOf('.')
+    if (dot < 0) return { ok: false, motivo: 'invalido' }
+    const data = token.slice(0, dot)
+    const sig = token.slice(dot + 1)
+    const expected = crypto.createHmac('sha256', getSecret()).update(data).digest('base64url')
+    const a = Buffer.from(sig, 'ascii')
+    const b = Buffer.from(expected, 'ascii')
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return { ok: false, motivo: 'invalido' }
+    const payload = JSON.parse(Buffer.from(data, 'base64url').toString()) as T & { exp?: number }
+    if (typeof payload.exp === 'number' && payload.exp < Math.floor(Date.now() / 1000)) return { ok: false, motivo: 'expirado' }
+    return { ok: true, payload }
+  } catch {
+    return { ok: false, motivo: 'invalido' }
+  }
+}

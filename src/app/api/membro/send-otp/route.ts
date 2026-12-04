@@ -1,11 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { verifyToken, signToken, hashCode } from '@/lib/membroJwt'
-import { supabaseAdmin } from '@/lib/supabase-admin'
+import { escolherInstanciaWhatsApp, gerarCodigoOtp } from '@/lib/mobile/vinculoMembro'
 import { sendTextViaZApi } from '@/lib/whatsappSendService'
-
-function generateCode(): string {
-  return String(Math.floor(100000 + Math.random() * 900000))
-}
 
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}))
@@ -26,21 +22,13 @@ export async function POST(req: NextRequest) {
   }
 
   // Get first active WhatsApp instance (system-wide)
-  const { data: instance } = await supabaseAdmin
-    .from('whatsapp_instances')
-    .select('id, provider, instance_id, token, client_token')
-    .eq('is_active', true)
-    .eq('status', 'connected')
-    .neq('provider', 'meta') // o espelho do número oficial não tem token Z-API
-    .order('created_at', { ascending: true })
-    .limit(1)
-    .single()
+  const instance = await escolherInstanciaWhatsApp()
 
   if (!instance) {
     return NextResponse.json({ error: 'Serviço de mensagens temporariamente indisponível.' }, { status: 503 })
   }
 
-  const code = generateCode()
+  const code = gerarCodigoOtp()
   const message = `🔐 Portal AD Campinas\n\nSeu código de acesso é:\n\n*${code}*\n\nVálido por 10 minutos. Não compartilhe este código.`
 
   const result = await sendTextViaZApi(instance, phone, message)
