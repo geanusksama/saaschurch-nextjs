@@ -11,7 +11,7 @@
  * tela em modo compacto.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, ImagePlus, Info, Loader2, Plus, Search, Trash2, X, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, ImagePlus, Info, Loader2, Plus, Lock, Search, Trash2, X, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '../../components/app-ui/shared/ConfirmDialog';
 import { usePermissions } from '../../lib/usePermissions';
@@ -520,7 +520,9 @@ export function MobileRecurso({ recurso, paiId = null, compacto = false }: { rec
     }
   };
 
-  const comLote = !compacto && !!def.acoes?.length && canEdit(def.permKey);
+  const comLote = !compacto && !!def.acoes?.length;
+  // Sem permissão de edição os botões aparecem bloqueados (cadeado) e só avisam; o servidor confere de novo.
+  const podeAgir = canEdit(def.permKey);
   const marcadas = dados.linhas.filter((r) => sel.includes(r.id as string)).map((r) => r.id as string);
   const todasMarcadas = dados.linhas.length > 0 && marcadas.length === dados.linhas.length;
 
@@ -605,9 +607,13 @@ export function MobileRecurso({ recurso, paiId = null, compacto = false }: { rec
           <div className="flex-1" />
           {def.acoes!.map((a) => (
             <button key={a.chave} disabled={aplicando}
-              onClick={() => { if (a.pedeMotivo) { setMotivo(''); setAcaoPendente(a); } else void aplicar(a); }}
-              className={`flex items-center gap-1.5 h-8 px-3 rounded-lg text-white text-xs font-semibold disabled:opacity-60 ${a.perigo ? 'bg-rose-600 hover:bg-rose-700' : 'bg-emerald-600 hover:bg-emerald-700'}`}>
-              {a.perigo ? <XCircle className="w-4 h-4" /> : <CheckCircle2 className="w-4 h-4" />} {a.rotulo}
+              aria-disabled={!podeAgir}
+              onClick={() => {
+                if (!podeAgir) { toast.error(`Sem permissão para ${a.rotulo.toLowerCase()} ${def.titulo.toLowerCase()}.`); return; }
+                if (a.pedeMotivo) { setMotivo(''); setAcaoPendente(a); } else void aplicar(a);
+              }}
+              className={`flex items-center gap-1.5 h-8 px-3 rounded-lg text-white text-xs font-semibold disabled:opacity-60 ${!podeAgir ? 'opacity-50 cursor-not-allowed ' : ''}${a.perigo ? 'bg-rose-600 hover:bg-rose-700' : 'bg-emerald-600 hover:bg-emerald-700'}`}>
+              {!podeAgir ? <Lock className="w-4 h-4" /> : a.perigo ? <XCircle className="w-4 h-4" /> : <CheckCircle2 className="w-4 h-4" />} {a.rotulo}
             </button>
           ))}
           <button onClick={() => setSel([])} className="h-8 px-2 text-xs font-semibold text-slate-500 hover:underline">Limpar seleção</button>
