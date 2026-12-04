@@ -4458,6 +4458,12 @@ export const COMPONENTES_PERMISSAO: DefPermissao[] = [
     "arquivo": "src/app-ui/mobile/MobileRecurso.tsx"
   },
   {
+    "chave": "tela_mobile_recursos.mobile_recurso.imprimir",
+    "rotulo": "Imprimir — Mobile Recurso",
+    "herda": "tela_mobile_recursos.view",
+    "arquivo": "src/app-ui/mobile/MobileRecurso.tsx"
+  },
+  {
     "chave": "tela_mobile_recursos.mobile_recurso.salvar",
     "rotulo": "Salvar — Mobile Recurso",
     "herda": "tela_mobile_recursos.view",

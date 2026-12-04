@@ -331,7 +331,7 @@ async function conferirRelacoes(def: RecursoDef, dados: Record<string, unknown>,
 
 // ── Operações ──────────────────────────────────────────────────────────────
 const PAGE = 30;
-const TAMANHOS = [10, 20, 30, 50, 100];
+const TAMANHOS = [10, 20, 25, 30, 50, 100, 200];
 function tamanhoPagina(sp: URLSearchParams) {
   const n = Number(sp.get('pageSize'));
   return TAMANHOS.includes(n) ? n : PAGE;

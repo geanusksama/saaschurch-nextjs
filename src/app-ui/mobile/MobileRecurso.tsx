@@ -11,10 +11,13 @@
  * tela em modo compacto.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, ImagePlus, Info, Loader2, Plus, Lock, Search, Trash2, X, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, ImagePlus, Info, Loader2, Plus, Lock, Printer, Search, Trash2, X, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '../../components/app-ui/shared/ConfirmDialog';
 import { usePermissions } from '../../lib/usePermissions';
+import { CabecalhoFiltro, EngrenagemColunas, AvisoFiltrosColuna, useTabelaColunas, type ColunaTabela } from '../../components/app-ui/shared/FiltroColunas';
+import { PrintModal } from '../../components/app-ui/shared/PrintModal';
+import { printReport, type PrintOrientation } from '../../lib/printReport';
 import { RECURSOS, type AcaoDef, type CampoDef, type RecursoDef } from '../../lib/mobile/definicoes';
 import { api, enviarImagem, perfilAtual, type Pagina } from './api';
 import { JogoEditor } from './JogoEditor';
@@ -57,6 +60,34 @@ function paraLocal(v: unknown): string {
   const d = new Date(String(v));
   if (Number.isNaN(d.getTime())) return '';
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
+
+/** Tamanhos de página do padrão do sistema (o servidor aceita os mesmos em ?pageSize=). */
+const TAMANHOS = [25, 50, 100, 200];
+
+/** Texto puro de uma célula: base do filtro por coluna, da ordenação e da impressão. */
+function textoCampo(c: CampoDef, v: unknown, r?: Row): string {
+  if (c.tipo === 'ministerio') return String(r?.[`${c.col}Rotulo`] ?? '');
+  if (v === null || v === undefined || v === '') return '';
+  switch (c.tipo) {
+    case 'bool': return v ? 'Sim' : 'Não';
+    case 'dinheiro': return brl(v);
+    case 'data': return dataBr(v, false);
+    case 'dataHora': return dataBr(v, true);
+    case 'opcoes': return rotuloOpcao(c, v);
+    case 'tags': return Array.isArray(v) ? v.join(', ') : String(v);
+    case 'imagem': case 'json': case 'jogo': return '';
+    default: return String(v);
+  }
+}
+
+/** Valor bruto usado para filtrar e ordenar a coluna (número, data AAAA-MM-DD ou texto). */
+function valorCampo(c: CampoDef, r: Row): string | number | null {
+  const v = r[c.col];
+  if (c.tipo === 'numero' || c.tipo === 'dinheiro') return v === null || v === undefined || v === '' || Number.isNaN(Number(v)) ? null : Number(v);
+  if (c.tipo === 'data' || c.tipo === 'dataHora') return v ? String(v).slice(0, 10) : null;
+  const t = textoCampo(c, v, r);
+  return t === '' ? null : t;
 }
 
 function rotuloOpcao(c: CampoDef, v: unknown): string {
@@ -449,7 +480,7 @@ export function MobileRecurso({ recurso, paiId = null, compacto = false }: { rec
   const colunas = useMemo(() => def.campos.filter((c) => c.lista), [def]);
   const camposFiltro = useMemo(() => (def.filtros ?? []).map((f) => def.campos.find((c) => c.col === f)).filter(Boolean) as CampoDef[], [def]);
 
-  const [dados, setDados] = useState<Pagina<Row>>({ linhas: [], total: 0, pagina: 1, pageSize: 30 });
+  const [dados, setDados] = useState<Pagina<Row>>({ linhas: [], total: 0, pagina: 1, pageSize: 25 });
   const [pagina, setPagina] = useState(1);
   const [busca, setBusca] = useState('');
   const [buscaAplicada, setBuscaAplicada] = useState('');
@@ -459,7 +490,7 @@ export function MobileRecurso({ recurso, paiId = null, compacto = false }: { rec
   const [de, setDe] = useState(def.data ? mesIni : '');
   const [ate, setAte] = useState(def.data ? mesFim : '');
   const filtrado = Object.values(filtros).some(Boolean) || !!buscaAplicada || (def.data ? de !== mesIni || ate !== mesFim : false);
-  const [tamanho, setTamanho] = useState(30);
+  const [tamanho, setTamanho] = useState(25);
   const [versao, setVersao] = useState(0);
   const [erro, setErro] = useState<string | null>(null);
   const [editando, setEditando] = useState<Row | null | undefined>(undefined); // undefined = fechado, null = novo
@@ -470,6 +501,8 @@ export function MobileRecurso({ recurso, paiId = null, compacto = false }: { rec
   const [acaoPendente, setAcaoPendente] = useState<AcaoDef | null>(null);
   const [motivo, setMotivo] = useState('');
   const [aplicando, setAplicando] = useState(false);
+  const [imprimindo, setImprimindo] = useState(false);
+  const [impressaoAberta, setImpressaoAberta] = useState(false);
 
   // A consulta é função dos filtros; "carregando" é a consulta atual ainda
   // não ter voltado. O estado só muda quando a resposta chega.
@@ -497,6 +530,21 @@ export function MobileRecurso({ recurso, paiId = null, compacto = false }: { rec
     return () => { vivo = false; };
   }, [consulta]);
 
+  // Filtro/ordem por coluna agem nas linhas da página carregada (a paginação é do servidor).
+  const colunasTabela = useMemo<ColunaTabela<Row>[]>(() => colunas.map((c, i) => ({
+    id: c.col, rotulo: c.rotulo, fixa: i === 0,
+    campos: [{
+      id: c.col, rotulo: c.rotulo,
+      tipo: c.tipo === 'numero' || c.tipo === 'dinheiro' ? 'numero' : c.tipo === 'data' || c.tipo === 'dataHora' ? 'data' : 'texto',
+      valor: (r: Row) => valorCampo(c, r),
+      formatar: c.tipo === 'dinheiro' ? (v) => brl(v) : c.tipo === 'data' || c.tipo === 'dataHora' ? (v) => dataBr(v, false) : undefined,
+      listarValores: !['imagem', 'json', 'jogo', 'cor'].includes(c.tipo),
+    }],
+  })), [colunas]);
+  const tabela = useTabelaColunas<Row>({ chave: `app-recurso:${recurso}`, colunas: colunasTabela, linhas: dados.linhas });
+  const visiveis = colunas.filter((c, i) => i === 0 || tabela.visivel(c.col));
+  const linhasVisiveis = tabela.linhas;
+
   if (!canView(def.permKey)) {
     return <p className="text-sm text-slate-500">Sem acesso a {def.titulo.toLowerCase()}.</p>;
   }
@@ -523,8 +571,8 @@ export function MobileRecurso({ recurso, paiId = null, compacto = false }: { rec
   const comLote = !compacto && !!def.acoes?.length;
   // Sem permissão de edição os botões aparecem bloqueados (cadeado) e só avisam; o servidor confere de novo.
   const podeAgir = canEdit(def.permKey);
-  const marcadas = dados.linhas.filter((r) => sel.includes(r.id as string)).map((r) => r.id as string);
-  const todasMarcadas = dados.linhas.length > 0 && marcadas.length === dados.linhas.length;
+  const marcadas = linhasVisiveis.filter((r) => sel.includes(r.id as string)).map((r) => r.id as string);
+  const todasMarcadas = linhasVisiveis.length > 0 && marcadas.length === linhasVisiveis.length;
 
   const aplicar = async (a: AcaoDef) => {
     setAplicando(true);
@@ -540,6 +588,55 @@ export function MobileRecurso({ recurso, paiId = null, compacto = false }: { rec
       toast.error((e as Error).message);
     } finally {
       setAplicando(false);
+    }
+  };
+
+  // Imprimir: busca todas as páginas da consulta atual (mesmos filtros do servidor) e aplica os filtros de coluna.
+  const imprimir = async (orientacao: PrintOrientation, ordem: string, colsEscolhidas: string[], grupo?: boolean | string) => {
+    setImpressaoAberta(false);
+    setImprimindo(true);
+    try {
+      const base = new URLSearchParams(consulta.split('#')[0].split('?')[1] ?? '');
+      base.delete('pagina');
+      base.set('pageSize', '200');
+      const todas: Row[] = [];
+      for (let pg = 1; pg <= 100; pg++) {
+        base.set('pagina', String(pg));
+        const d = await api<Pagina<Row>>(`${recurso}?${base}`);
+        todas.push(...d.linhas);
+        if (!d.linhas.length || pg * d.pageSize >= d.total) break;
+      }
+      let linhas = tabela.aplicarFiltros(todas);
+      const ord = colunas.find((c) => c.col === ordem);
+      if (ord) {
+        linhas = [...linhas].sort((a, b) => {
+          const va = valorCampo(ord, a), vb = valorCampo(ord, b);
+          if (va === null || vb === null) return va === vb ? 0 : va === null ? 1 : -1;
+          return typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb), 'pt-BR', { numeric: true, sensitivity: 'base' });
+        });
+      }
+      const campoGrupo = typeof grupo === 'string' && grupo ? def.campos.find((c) => c.col === grupo) : undefined;
+      const colsImp = colunas.filter((c) => colsEscolhidas.includes(c.col));
+      const cols = colsImp.map((c) => ({ key: c.col, label: c.rotulo }));
+      const rows = linhas.map((r) => {
+        const o: Record<string, string> = {};
+        for (const c of def.campos) if (c.lista || c.col === campoGrupo?.col) o[c.col] = textoCampo(c, r[c.col], r);
+        return o;
+      });
+      if (!rows.length) { toast.error('Nada para imprimir com estes filtros.'); return; }
+      printReport({
+        title: def.titulo,
+        subtitle: `${rows.length} ${rows.length === 1 ? 'registro' : 'registros'}`,
+        orientation: orientacao,
+        columns: cols,
+        rows,
+        groupByKey: campoGrupo?.col,
+        groupByLabel: campoGrupo?.rotulo,
+      });
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setImprimindo(false);
     }
   };
 
@@ -579,6 +676,14 @@ export function MobileRecurso({ recurso, paiId = null, compacto = false }: { rec
             )}
             <div className="flex-1" />
           </>
+        )}
+        {!compacto && (
+          <Permissao chave="tela_mobile_recursos.mobile_recurso.imprimir" rotulo="Imprimir — Mobile Recurso" herda="tela_mobile_recursos.view">
+            <button type="button" onClick={() => setImpressaoAberta(true)} disabled={imprimindo || dados.total === 0} title="Imprimir"
+              className="flex items-center gap-1.5 h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-600 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50 shrink-0 whitespace-nowrap">
+              {imprimindo ? <Loader2 className="w-4 h-4 animate-spin" /> : <Printer className="w-4 h-4" />} Imprimir
+            </button>
+          </Permissao>
         )}
         {podeCriar && (
           <Permissao chave="tela_mobile_recursos.mobile_recurso.adicionar" rotulo="Adicionar — Mobile Recurso" herda="tela_mobile_recursos.view">
@@ -620,6 +725,9 @@ export function MobileRecurso({ recurso, paiId = null, compacto = false }: { rec
         </div>
       )}
 
+      <div className="mb-2">
+        <AvisoFiltrosColuna tabela={tabela} total={dados.linhas.length} filtradas={linhasVisiveis.length} nota="filtram só as linhas desta página" />
+      </div>
       <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="bg-slate-50 dark:bg-slate-900/40 text-xs text-slate-500">
@@ -627,18 +735,23 @@ export function MobileRecurso({ recurso, paiId = null, compacto = false }: { rec
               {comLote && (
                 <th className="w-9 px-3 py-2">
                   <input type="checkbox" className="w-4 h-4 accent-purple-600" title="Selecionar a página" checked={todasMarcadas}
-                    onChange={(e) => setSel(e.target.checked ? dados.linhas.map((r) => r.id as string) : [])} />
+                    onChange={(e) => setSel(e.target.checked ? linhasVisiveis.map((r) => r.id as string) : [])} />
                 </th>
               )}
-              {colunas.map((c) => <th key={c.col} className="text-left font-semibold px-3 py-2 whitespace-nowrap">{c.rotulo}</th>)}
+              {visiveis.map((c) => (
+                <th key={c.col} className="text-left font-semibold px-3 py-2 whitespace-nowrap">
+                  <CabecalhoFiltro tabela={tabela} colunaId={c.col} aviso={`Filtra e ordena as ${dados.linhas.length} linhas desta página.`} alinhar={c.tipo === 'numero' || c.tipo === 'dinheiro' ? 'direita' : 'esquerda'} />
+                </th>
+              ))}
+              <th className="w-9 px-1 py-2 text-right"><EngrenagemColunas tabela={tabela} /></th>
             </tr>
           </thead>
           <tbody>
             {carregando && dados.linhas.length === 0 ? (
-              <tr><td colSpan={colunas.length + (comLote ? 1 : 0)} className="px-3 py-6 text-center text-slate-400"><Loader2 className="w-5 h-5 animate-spin inline" /></td></tr>
+              <tr><td colSpan={visiveis.length + 1 + (comLote ? 1 : 0)} className="px-3 py-6 text-center text-slate-400"><Loader2 className="w-5 h-5 animate-spin inline" /></td></tr>
             ) : dados.linhas.length === 0 ? (
-              <tr><td colSpan={colunas.length + (comLote ? 1 : 0)} className="px-3 py-6 text-center text-slate-400">{def.vazio ?? 'Nada cadastrado.'}</td></tr>
-            ) : dados.linhas.map((r) => (
+              <tr><td colSpan={visiveis.length + 1 + (comLote ? 1 : 0)} className="px-3 py-6 text-center text-slate-400">{linhasVisiveis.length === 0 && dados.linhas.length > 0 ? 'Nenhuma linha desta página passa nos filtros de coluna.' : def.vazio ?? 'Nada cadastrado.'}</td></tr>
+            ) : linhasVisiveis.map((r) => (
               <tr key={r.id} onClick={() => setEditando(r)} className="border-t border-slate-100 dark:border-slate-700 hover:bg-purple-50/50 dark:hover:bg-slate-700/40 cursor-pointer align-top">
                 {comLote && (
                   <td className="w-9 px-3 py-2" onClick={(e) => e.stopPropagation()}>
@@ -646,7 +759,8 @@ export function MobileRecurso({ recurso, paiId = null, compacto = false }: { rec
                       onChange={(e) => setSel((s) => (e.target.checked ? [...s, r.id as string] : s.filter((x) => x !== r.id)))} />
                   </td>
                 )}
-                {colunas.map((c) => <td key={c.col} className="px-3 py-2">{celula(c, r[c.col], r)}</td>)}
+                {visiveis.map((c) => <td key={c.col} className="px-3 py-2">{celula(c, r[c.col], r)}</td>)}
+                <td />
               </tr>
             ))}
           </tbody>
@@ -657,11 +771,23 @@ export function MobileRecurso({ recurso, paiId = null, compacto = false }: { rec
         <div className="flex flex-wrap items-center justify-end gap-2 mt-3 text-sm text-slate-500">
           <span>{dados.total} {dados.total === 1 ? 'registro' : 'registros'} · página {Math.min(pagina, paginas)} de {paginas}</span>
           <select value={tamanho} onChange={(e) => { setPagina(1); setTamanho(Number(e.target.value)); }} className={filtroCls} title="Linhas por página">
-            {[10, 20, 30, 50, 100].map((n) => <option key={n} value={n}>{n} por página</option>)}
+            {TAMANHOS.map((n) => <option key={n} value={n}>{n} por página</option>)}
           </select>
           <button disabled={pagina <= 1} onClick={() => setPagina((p) => p - 1)} className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-600 disabled:opacity-40"><ChevronLeft className="w-4 h-4" /></button>
           <button disabled={pagina >= paginas} onClick={() => setPagina((p) => p + 1)} className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-600 disabled:opacity-40"><ChevronRight className="w-4 h-4" /></button>
         </div>
+      )}
+
+      {impressaoAberta && (
+        <PrintModal
+          open
+          onClose={() => setImpressaoAberta(false)}
+          onPrint={(o, ord, cs, g) => void imprimir(o, ord, cs, g)}
+          sortOptions={[{ value: '', label: 'Como está na tela' }, ...colunas.map((c) => ({ value: c.col, label: c.rotulo }))]}
+          columnOptions={colunas.map((c) => ({ value: c.col, label: c.rotulo, defaultChecked: visiveis.includes(c) }))}
+          groupOptions={camposFiltro.length ? camposFiltro.map((c) => ({ value: c.col, label: c.rotulo })) : undefined}
+          defaultOrientation={colunas.length > 6 ? 'landscape' : 'portrait'}
+        />
       )}
 
       {editando !== undefined && (
