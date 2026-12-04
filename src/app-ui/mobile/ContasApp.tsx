@@ -8,11 +8,11 @@
  * sempre: POST perfis/acao.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Loader2, Lock, Printer, Search, Smartphone, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronDown, FilterX, Loader2, Lock, Printer, Search, ShieldCheck, SlidersHorizontal, Smartphone, UserCheck, UserRound, Users, X, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { usePermissions } from '../../lib/usePermissions';
 import { PrintModal } from '../../components/app-ui/shared/PrintModal';
-import { AvisoDefinaFiltros, BotaoBuscar } from '../../components/app-ui/BotaoBuscar';
+import { CartoesTotais } from '../../components/app-ui/CartoesTotais';
 import { printReport, type PrintOrientation } from '../../lib/printReport';
 import { usePode } from '../../lib/permissoes/Permissao';
 import { api, perfilAtual, type Pagina } from './api';
@@ -38,8 +38,13 @@ const ROTULO_ACESSO: Record<string, string> = { PENDENTE: 'Aguardando', APROVADO
 interface Retrato { q: string; situacao: string; de: string; ate: string }
 const RETRATO_VAZIO: Retrato = { q: '', situacao: '', de: '', ate: '' };
 
-const campoCls =
-  'h-[46px] rounded-2xl border-[1.5px] border-slate-200 bg-white px-3.5 text-sm text-slate-900 outline-none focus:border-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-white dark:focus:border-slate-300';
+const dataCls =
+  'h-11 w-full rounded-xl border-[1.5px] border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-white dark:focus:border-slate-300';
+
+const cartaoCls = 'flex flex-[1_0_auto] items-center gap-2.5 rounded-2xl border-[1.5px] border-[#e8ecf1] bg-white py-2 pl-2 pr-3.5 dark:border-slate-700 dark:bg-slate-800';
+const botaoPaginaCls =
+  'h-[34px] rounded-[10px] border border-slate-200 bg-white px-3 text-[13px] font-semibold text-slate-700 hover:border-slate-900 disabled:pointer-events-none disabled:text-slate-400 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200';
+const thCls = 'px-4 py-3 text-left text-xs font-bold uppercase tracking-[.04em] whitespace-nowrap';
 
 function dataHoraBr(v: unknown): string {
   if (!v) return '—';
@@ -76,35 +81,10 @@ export default function ContasApp() {
     return <div className="p-6 text-sm text-slate-500">Sem acesso a contas do app.</div>;
   }
 
-  return (
-    <div className="p-6 text-slate-900 dark:text-slate-100">
-      <div className="flex flex-wrap items-center gap-3 mb-6">
-        <div className="w-10 h-10 rounded-xl bg-purple-600 flex items-center justify-center flex-shrink-0">
-          <Smartphone className="w-5 h-5 text-white" />
-        </div>
-        <div className="min-w-0">
-          <h1 className="text-xl font-bold text-slate-800 dark:text-white">Contas do app</h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400">Quem criou conta no app e aguarda a sua decisão.</p>
-        </div>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-1 mb-4 border-b border-slate-200 dark:border-slate-700">
-        {ABAS.map((a) => (
-          <button key={a.chave} type="button" onClick={() => setAba(a.chave)}
-            className={`px-4 py-2 text-sm font-semibold border-b-2 -mb-px transition-colors ${
-              aba === a.chave ? 'border-purple-600 text-purple-700 dark:text-purple-400' : 'border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
-            }`}>
-            {a.rotulo}{a.chave === 'PENDENTE' && novas !== null ? ` (${novas})` : ''}
-          </button>
-        ))}
-      </div>
-
-      <AbaContas key={aba} aba={aba} onMudou={contarNovas} />
-    </div>
-  );
+  return <AbaContas key={aba} aba={aba} novas={novas} onTrocar={setAba} onMudou={contarNovas} />;
 }
 
-function AbaContas({ aba, onMudou }: { aba: AbaChave; onMudou: () => void }) {
+function AbaContas({ aba, novas, onTrocar, onMudou }: { aba: AbaChave; novas: number | null; onTrocar: (a: AbaChave) => void; onMudou: () => void }) {
   const { canEdit } = usePermissions(perfilAtual());
   const podeImprimir = usePode()(PERM_IMPRIMIR);
   const podeAgir = canEdit('mobile_membros');
@@ -115,6 +95,7 @@ function AbaContas({ aba, onMudou }: { aba: AbaChave; onMudou: () => void }) {
   const [situacao, setSituacao] = useState('');
   const [de, setDe] = useState('');
   const [ate, setAte] = useState('');
+  const [filtrosAbertos, setFiltrosAbertos] = useState(false);
   // Retrato: o que a tabela realmente consulta. Solicitações novas já abre preenchido.
   const [retrato, setRetrato] = useState<Retrato | null>(aba === 'PENDENTE' ? RETRATO_VAZIO : null);
   const [pagina, setPagina] = useState(1);
@@ -149,6 +130,7 @@ function AbaContas({ aba, onMudou }: { aba: AbaChave; onMudou: () => void }) {
   const buscar = () => {
     setPagina(1);
     setSel([]);
+    setFiltrosAbertos(false);
     setRetrato({ q: q.trim(), situacao, de, ate });
     setVersao((v) => v + 1);
   };
@@ -158,6 +140,17 @@ function AbaContas({ aba, onMudou }: { aba: AbaChave; onMudou: () => void }) {
   const paginas = Math.max(1, Math.ceil(dados.total / dados.pageSize));
   const marcadas = linhas.filter((r) => sel.includes(r.id as string)).map((r) => r.id as string);
   const todasMarcadas = linhas.length > 0 && marcadas.length === linhas.length;
+  const qtdFiltros = [situacao, de || ate].filter(Boolean).length;
+  const temFiltroLimpavel = qtdFiltros > 0 || q.trim() !== '';
+
+  // Indicadores: contam as contas da página carregada (o Total é da consulta inteira).
+  const contagem = (fn: (r: Row) => boolean) => linhas.filter(fn).length;
+  const cartoes = [
+    { rotulo: 'Total', valor: dados.total, Icone: Users, cor: 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200', dica: 'Contas da consulta, na aba atual' },
+    { rotulo: 'Usuários do sistema', valor: contagem((r) => !!r.usuarioSistema), Icone: ShieldCheck, cor: 'bg-[#e0f2fe] text-[#075985]', dica: 'Contas da página carregada' },
+    { rotulo: 'Membros vinculados', valor: contagem((r) => r.situacao === 'MEMBRO'), Icone: UserCheck, cor: 'bg-[#dcfce7] text-[#166534]', dica: 'Contas da página carregada' },
+    { rotulo: 'Visitantes', valor: contagem((r) => r.situacao === 'VISITANTE'), Icone: UserRound, cor: 'bg-[#fef3c7] text-[#92400e]', dica: 'Contas da página carregada' },
+  ];
 
   const aplicar = async (acao: 'aprovar' | 'recusar') => {
     setAplicando(true);
@@ -229,125 +222,294 @@ function AbaContas({ aba, onMudou }: { aba: AbaChave; onMudou: () => void }) {
     }
   };
 
-  const colunas = 5 + (mostraAcesso ? 1 : 0);
+  const primeiro = linhas.length ? (pagina - 1) * dados.pageSize + 1 : 0;
 
   return (
-    <div>
-      <div className="flex flex-wrap items-center gap-2 mb-3">
-        <div className="relative min-w-[220px] flex-[1_1_280px]">
-          <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
-          <input type="text" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nome ou e-mail..."
-            onKeyDown={(e) => { if (e.key === 'Enter') buscar(); }}
-            className={`${campoCls} w-full pl-11`} />
+    <div className="flex min-h-full flex-col bg-[#f4f6f8] text-slate-900 antialiased dark:bg-slate-900 dark:text-slate-100">
+      {/* Cabeçalho */}
+      <header className="flex items-center justify-between gap-3 border-b border-[#e8ecf1] bg-white px-4 py-3 md:px-7 md:py-3.5 dark:border-slate-700 dark:bg-slate-800">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="grid h-9 w-9 flex-none place-items-center rounded-xl bg-slate-100 text-slate-700 md:h-10 md:w-10 dark:bg-slate-700 dark:text-slate-200">
+            <Smartphone className="h-5 w-5" strokeWidth={1.8} />
+          </div>
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <span className="hidden whitespace-nowrap text-xs text-slate-500 md:block dark:text-slate-400">Mobile</span>
+            <span className="whitespace-nowrap text-[17px] font-bold">Contas do app</span>
+          </div>
         </div>
-        <select value={situacao} onChange={(e) => setSituacao(e.target.value)} className={campoCls} title="Situação">
-          <option value="">Situação: todas</option>
-          {SITUACOES.map(([k, r]) => <option key={k} value={k}>{r}</option>)}
-        </select>
-        <div className="flex items-center gap-1 text-xs text-slate-500">
-          <span>De</span>
-          <input type="date" value={de} onChange={(e) => setDe(e.target.value)} className={campoCls} />
-          <span>até</span>
-          <input type="date" value={ate} onChange={(e) => setAte(e.target.value)} className={campoCls} />
-        </div>
-        {(q || situacao || de || ate) && (
-          <button type="button" onClick={limpar} className="h-9 px-2.5 rounded-lg text-xs font-semibold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700 whitespace-nowrap">
-            Limpar filtros
+        <div className="flex items-center gap-2">
+          <button type="button" data-sem-permissao="bloqueado por usePode(PERM_IMPRIMIR): sem a chave aparece com cadeado e avisa" aria-disabled={!podeImprimir}
+            disabled={imprimindo || !retrato || dados.total === 0}
+            title={podeImprimir ? 'Imprimir' : 'Sem permissão para imprimir'}
+            onClick={() => { if (!podeImprimir) { toast.error('Sem permissão para imprimir.'); return; } setImpressaoAberta(true); }}
+            className={`flex h-10 items-center gap-2 whitespace-nowrap rounded-[10px] border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:pointer-events-none disabled:opacity-50 md:px-3.5 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 ${!podeImprimir ? 'opacity-50 cursor-not-allowed' : ''}`}>
+            {imprimindo ? <Loader2 className="h-4 w-4 animate-spin" /> : !podeImprimir ? <Lock className="h-4 w-4" /> : <Printer className="h-4 w-4" strokeWidth={2} />}
+            <span className="hidden md:inline">{imprimindo ? 'Gerando...' : 'Imprimir'}</span>
           </button>
-        )}
-        <BotaoBuscar onClick={buscar} buscando={carregando} />
-        <div className="flex-1" />
-        <button type="button" data-sem-permissao="bloqueado por usePode(PERM_IMPRIMIR): sem a chave aparece com cadeado e avisa" aria-disabled={!podeImprimir} disabled={imprimindo || !retrato || dados.total === 0}
-          title={podeImprimir ? 'Imprimir' : 'Sem permissão para imprimir'}
-          onClick={() => { if (!podeImprimir) { toast.error('Sem permissão para imprimir.'); return; } setImpressaoAberta(true); }}
-          className={`flex items-center gap-1.5 h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-600 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50 whitespace-nowrap ${!podeImprimir ? 'opacity-50 cursor-not-allowed' : ''}`}>
-          {imprimindo ? <Loader2 className="w-4 h-4 animate-spin" /> : !podeImprimir ? <Lock className="w-4 h-4" /> : <Printer className="w-4 h-4" />} Imprimir
-        </button>
-      </div>
-
-      {erro && (
-        <div className="flex items-center gap-2 px-4 py-3 mb-3 rounded-lg bg-rose-50 dark:bg-rose-900/20 text-rose-700 dark:text-rose-300 text-sm">
-          <AlertTriangle className="w-4 h-4 flex-shrink-0" /> {erro}
         </div>
-      )}
+      </header>
 
-      {marcadas.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 px-3 py-2 mb-3 rounded-lg bg-purple-50 dark:bg-purple-900/20 text-sm">
-          <span className="font-semibold text-purple-800 dark:text-purple-200">{marcadas.length} {marcadas.length === 1 ? 'selecionada' : 'selecionadas'}</span>
-          <div className="flex-1" />
-          {(['aprovar', 'recusar'] as const).map((a) => (
-            <button key={a} type="button" data-sem-permissao="bloqueado por canEdit(mobile_membros): sem permissão aparece com cadeado e avisa" disabled={aplicando} aria-disabled={!podeAgir} onClick={() => pedir(a)}
-              className={`flex items-center gap-1.5 h-8 px-3 rounded-lg text-white text-xs font-semibold disabled:opacity-60 ${!podeAgir ? 'opacity-50 cursor-not-allowed ' : ''}${a === 'recusar' ? 'bg-rose-600 hover:bg-rose-700' : 'bg-emerald-600 hover:bg-emerald-700'}`}>
-              {!podeAgir ? <Lock className="w-4 h-4" /> : a === 'recusar' ? <XCircle className="w-4 h-4" /> : <CheckCircle2 className="w-4 h-4" />}
-              {a === 'aprovar' ? 'Aprovar' : 'Recusar'}
+      <div className="box-border flex w-full flex-1 flex-col gap-3 px-3 pb-10 pt-3 md:px-7 md:pt-4">
+        {/* Abas */}
+        <div className="flex flex-wrap items-center gap-1 border-b border-[#e8ecf1] dark:border-slate-700">
+          {ABAS.map((a) => (
+            <button key={a.chave} type="button" onClick={() => onTrocar(a.chave)}
+              className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-bold transition-colors ${
+                aba === a.chave
+                  ? 'border-slate-900 text-slate-900 dark:border-white dark:text-white'
+                  : 'border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+              }`}>
+              {a.rotulo}{a.chave === 'PENDENTE' && novas !== null ? ` (${novas})` : ''}
             </button>
           ))}
-          <button type="button" onClick={() => setSel([])} className="h-8 px-2 text-xs font-semibold text-slate-500 hover:underline">Limpar seleção</button>
         </div>
-      )}
 
-      <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-x-auto">
+        {/* Busca + números */}
+        <div className="flex flex-wrap items-stretch gap-3">
+          <div className="flex min-w-0 flex-[1_1_380px] gap-2">
+            <div className="relative min-w-0 flex-1">
+              <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-500" strokeWidth={2} />
+              <input
+                type="text"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') buscar(); }}
+                placeholder="Nome ou e-mail"
+                className="h-full min-h-[52px] w-full rounded-2xl border-[1.5px] border-slate-200 bg-white pl-12 pr-3.5 text-[15px] text-slate-900 outline-none placeholder:text-slate-400 focus:border-slate-900 focus:shadow-[0_0_0_4px_rgba(15,23,42,.08)] dark:border-slate-600 dark:bg-slate-800 dark:text-white dark:focus:border-slate-300"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => setFiltrosAbertos(true)}
+              title="Filtros"
+              className={`flex min-h-[52px] flex-none items-center gap-2 rounded-2xl border-[1.5px] bg-white px-[15px] text-sm font-semibold text-slate-900 hover:border-slate-900 md:px-[18px] dark:bg-slate-800 dark:text-white ${
+                qtdFiltros ? 'border-slate-900 dark:border-slate-300' : 'border-slate-200 dark:border-slate-600'
+              }`}
+            >
+              <SlidersHorizontal className="h-[19px] w-[19px]" strokeWidth={2} />
+              <span className="hidden md:inline">Filtros</span>
+              {qtdFiltros > 0 && (
+                <span className="grid h-5 min-w-5 place-items-center rounded-full bg-slate-900 px-1.5 text-[11px] font-bold text-white dark:bg-white dark:text-slate-900">
+                  {qtdFiltros}
+                </span>
+              )}
+            </button>
+            {temFiltroLimpavel && (
+              <button
+                type="button"
+                onClick={limpar}
+                title="Limpar filtros (aplica no Buscar)"
+                aria-label="Limpar filtros"
+                className="grid min-h-[52px] w-[52px] flex-none place-items-center rounded-2xl border-[1.5px] border-slate-200 bg-white text-slate-600 hover:border-slate-900 hover:text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:text-white"
+              >
+                <FilterX className="h-[19px] w-[19px]" strokeWidth={2} />
+              </button>
+            )}
+            {/* Consulta explícita: nada é buscado até clicar aqui (ou Enter na busca). */}
+            <button
+              type="button"
+              onClick={buscar}
+              disabled={carregando}
+              title="Buscar"
+              className="flex min-h-[52px] flex-none items-center gap-2 rounded-2xl bg-slate-900 px-[15px] text-sm font-bold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60 md:px-[18px] dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200"
+            >
+              {carregando ? <Loader2 className="h-[19px] w-[19px] animate-spin" /> : <Search className="h-[19px] w-[19px]" strokeWidth={2.2} />}
+              <span className="hidden md:inline">{carregando ? 'Buscando...' : 'Buscar'}</span>
+            </button>
+          </div>
+          <CartoesTotais>
+            {cartoes.map(({ rotulo, valor, Icone, cor, dica }) => (
+              <div key={rotulo} title={dica} className={cartaoCls}>
+                <span className={`grid h-[38px] w-[38px] flex-none place-items-center rounded-xl ${cor}`}>
+                  <Icone className="h-[19px] w-[19px]" strokeWidth={1.8} />
+                </span>
+                <span className="flex flex-col">
+                  <span className="text-[19px] font-extrabold leading-[1.15] tracking-[-.02em]">{retrato ? valor : '—'}</span>
+                  <span className="whitespace-nowrap text-xs font-semibold text-slate-500 dark:text-slate-400">{rotulo}</span>
+                </span>
+              </div>
+            ))}
+          </CartoesTotais>
+        </div>
+
+        {erro && (
+          <div className="flex items-center gap-2 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">
+            <AlertTriangle className="h-4 w-4 flex-shrink-0" /> {erro}
+          </div>
+        )}
+
+        {marcadas.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#e8ecf1] bg-white px-4 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800">
+            <span className="font-bold">{marcadas.length} {marcadas.length === 1 ? 'selecionada' : 'selecionadas'}</span>
+            <div className="flex-1" />
+            {(['aprovar', 'recusar'] as const).map((a) => (
+              <button key={a} type="button" data-sem-permissao="bloqueado por canEdit(mobile_membros): sem permissão aparece com cadeado e avisa" disabled={aplicando} aria-disabled={!podeAgir} onClick={() => pedir(a)}
+                className={`flex h-10 items-center gap-2 whitespace-nowrap rounded-[10px] px-3.5 text-sm font-semibold text-white disabled:opacity-60 ${!podeAgir ? 'opacity-50 cursor-not-allowed ' : ''}${a === 'recusar' ? 'bg-red-600 hover:bg-red-700' : 'bg-emerald-600 hover:bg-emerald-700'}`}>
+                {!podeAgir ? <Lock className="h-4 w-4" /> : a === 'recusar' ? <XCircle className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
+                {a === 'aprovar' ? 'Aprovar' : 'Recusar'}
+              </button>
+            ))}
+            <button type="button" onClick={() => setSel([])} className="h-10 px-2 text-sm font-semibold text-slate-500 hover:underline">Limpar seleção</button>
+          </div>
+        )}
+
         {!retrato ? (
-          <AvisoDefinaFiltros />
+          <section className="flex flex-col items-center gap-1.5 rounded-[18px] border border-[#e8ecf1] bg-white px-6 py-14 text-center md:rounded-[22px] dark:border-slate-700 dark:bg-slate-800">
+            <span className="mb-2 grid h-12 w-12 place-items-center rounded-2xl bg-[#f1f5f9] text-slate-500 dark:bg-slate-700 dark:text-slate-300">
+              <Search className="h-6 w-6" strokeWidth={1.8} />
+            </span>
+            <span className="text-base font-bold">Ajuste os filtros e clique em Buscar</span>
+            <span className="text-sm text-slate-500 dark:text-slate-400">A lista carrega apenas as contas que você escolher.</span>
+          </section>
         ) : (
-          <table className="w-full text-sm">
-            <thead className="bg-slate-50 dark:bg-slate-900/40 text-xs text-slate-500">
-              <tr>
-                <th className="w-9 px-3 py-2">
-                  <input type="checkbox" className="w-4 h-4 accent-purple-600" title="Selecionar a página" checked={todasMarcadas}
-                    onChange={(e) => setSel(e.target.checked ? linhas.map((r) => r.id as string) : [])} />
-                </th>
-                <th className="text-left font-semibold px-3 py-2 whitespace-nowrap">Nome</th>
-                <th className="text-left font-semibold px-3 py-2 whitespace-nowrap">E-mail</th>
-                <th className="text-left font-semibold px-3 py-2 whitespace-nowrap">Igreja</th>
-                <th className="text-left font-semibold px-3 py-2 whitespace-nowrap">Situação</th>
-                <th className="text-left font-semibold px-3 py-2 whitespace-nowrap">Criada em</th>
-                {mostraAcesso && <th className="text-left font-semibold px-3 py-2 whitespace-nowrap">Acesso</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {carregando && linhas.length === 0 ? (
-                <tr><td colSpan={colunas + 1} className="px-3 py-6 text-center text-slate-400"><Loader2 className="w-5 h-5 animate-spin inline" /></td></tr>
-              ) : linhas.length === 0 ? (
-                <tr><td colSpan={colunas + 1} className="px-3 py-6 text-center text-slate-400">Nenhuma conta nesta situação.</td></tr>
-              ) : linhas.map((r) => (
-                <tr key={r.id} className="border-t border-slate-100 dark:border-slate-700 hover:bg-purple-50/50 dark:hover:bg-slate-700/40 align-top">
-                  <td className="w-9 px-3 py-2">
-                    <input type="checkbox" className="w-4 h-4 accent-purple-600" checked={sel.includes(r.id as string)}
-                      onChange={(e) => setSel((s) => (e.target.checked ? [...s, r.id as string] : s.filter((x) => x !== r.id)))} />
-                  </td>
-                  <td className="px-3 py-2">
-                    <span className="font-medium">{r.nome || '—'}</span>
-                    {r.usuarioSistema && (
-                      <span className="ml-2 inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300 whitespace-nowrap">Usuário do sistema</span>
-                    )}
-                  </td>
-                  <td className="px-3 py-2">{r.email || <span className="text-slate-400">—</span>}</td>
-                  <td className="px-3 py-2">{r.igreja || <span className="text-slate-400">—</span>}</td>
-                  <td className="px-3 py-2 whitespace-nowrap">{ROTULO_SITUACAO[r.situacao] ?? '—'}</td>
-                  <td className="px-3 py-2 whitespace-nowrap">{dataHoraBr(r.criadoEm)}</td>
-                  {mostraAcesso && (
-                    <td className="px-3 py-2">
-                      <span className="font-semibold">{ROTULO_ACESSO[r.acesso] ?? '—'}</span>
-                      {r.acessoMotivo && <span className="block text-xs text-slate-500">{r.acessoMotivo}</span>}
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <section className="relative overflow-hidden rounded-[18px] border border-[#e8ecf1] bg-white md:rounded-[22px] dark:border-slate-700 dark:bg-slate-800">
+            {carregando && linhas.length > 0 && (
+              <div className="absolute inset-0 z-20 flex items-start justify-center bg-white/60 pt-24 backdrop-blur-[1px] dark:bg-slate-900/60">
+                <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-600 shadow-md dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Atualizando lista...
+                </div>
+              </div>
+            )}
+            {carregando && linhas.length === 0 ? (
+              <div className="flex items-center justify-center px-6 py-14 text-slate-400"><Loader2 className="h-5 w-5 animate-spin" /></div>
+            ) : linhas.length === 0 ? (
+              <div className="flex flex-col items-center gap-1.5 px-6 py-14 text-center">
+                <span className="text-base font-bold">Nenhuma conta encontrada.</span>
+                <span className="text-sm text-slate-500 dark:text-slate-400">Tente outro nome ou remova algum filtro.</span>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="border-b border-[#eef2f6] bg-slate-50 text-slate-500 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-400">
+                    <tr>
+                      <th className="w-10 px-4 py-3">
+                        <input type="checkbox" className="h-4 w-4 accent-slate-900" title="Selecionar a página" checked={todasMarcadas}
+                          onChange={(e) => setSel(e.target.checked ? linhas.map((r) => r.id as string) : [])} />
+                      </th>
+                      <th className={thCls}>Nome</th>
+                      <th className={thCls}>E-mail</th>
+                      <th className={thCls}>Igreja</th>
+                      <th className={thCls}>Situação</th>
+                      <th className={thCls}>Criada em</th>
+                      {mostraAcesso && <th className={thCls}>Acesso</th>}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {linhas.map((r) => (
+                      <tr key={r.id} className="border-t border-[#f1f5f9] align-top transition-colors first:border-t-0 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-700/40">
+                        <td className="w-10 px-4 py-3">
+                          <input type="checkbox" className="h-4 w-4 accent-slate-900" checked={sel.includes(r.id as string)}
+                            onChange={(e) => setSel((s) => (e.target.checked ? [...s, r.id as string] : s.filter((x) => x !== r.id)))} />
+                        </td>
+                        <td className="px-4 py-3">
+                          <span className="text-[15px] font-bold">{r.nome || '—'}</span>
+                          {r.usuarioSistema && (
+                            <span className="ml-2 inline-block whitespace-nowrap rounded-full bg-[#e0f2fe] px-2 py-0.5 text-[11px] font-bold text-[#075985]">Usuário do sistema</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-[13px] text-slate-700 dark:text-slate-300">{r.email || <span className="text-slate-400">—</span>}</td>
+                        <td className="px-4 py-3 text-[13px] font-semibold">{r.igreja || <span className="font-normal text-slate-400">—</span>}</td>
+                        <td className="whitespace-nowrap px-4 py-3 text-[13px]">{ROTULO_SITUACAO[r.situacao] ?? '—'}</td>
+                        <td className="whitespace-nowrap px-4 py-3 text-[13px] text-slate-700 dark:text-slate-300">{dataHoraBr(r.criadoEm)}</td>
+                        {mostraAcesso && (
+                          <td className="px-4 py-3 text-[13px]">
+                            <span className="font-bold">{ROTULO_ACESSO[r.acesso] ?? '—'}</span>
+                            {r.acessoMotivo && <span className="block text-xs text-slate-500 dark:text-slate-400">{r.acessoMotivo}</span>}
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {/* Rodapé: contagem, linhas por página e páginas */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#eef2f6] px-5 py-3.5 text-[13px] text-slate-500 dark:border-slate-700 dark:text-slate-400">
+              <span>
+                {dados.total} {dados.total === 1 ? 'registro' : 'registros'} · página {Math.min(pagina, paginas)} de {paginas}
+                {linhas.length > 0 ? ` · exibindo ${primeiro} a ${primeiro + linhas.length - 1}` : ''}
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="flex items-center gap-2">
+                  <span className="hidden sm:inline">Linhas por página</span>
+                  <span className="relative">
+                    <select
+                      value={tamanho}
+                      onChange={(e) => { setPagina(1); setSel([]); setTamanho(Number(e.target.value)); }}
+                      title="Linhas por página"
+                      className="h-[34px] appearance-none rounded-[10px] border border-slate-200 bg-white pl-3 pr-8 text-[13px] font-semibold text-slate-700 outline-none focus:border-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
+                    >
+                      {TAMANHOS.map((n) => <option key={n} value={n}>{n}</option>)}
+                    </select>
+                    <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+                  </span>
+                </label>
+                <button type="button" disabled={pagina <= 1} onClick={() => { setSel([]); setPagina((p) => p - 1); }} className={botaoPaginaCls}>Anterior</button>
+                <span className="flex h-[34px] min-w-[34px] items-center justify-center rounded-[10px] bg-slate-900 px-2.5 text-[13px] font-bold text-white dark:bg-white dark:text-slate-900">
+                  {Math.min(pagina, paginas)}
+                </span>
+                <span className="text-[13px]">de {paginas}</span>
+                <button type="button" disabled={pagina >= paginas} onClick={() => { setSel([]); setPagina((p) => p + 1); }} className={botaoPaginaCls}>Próxima</button>
+              </div>
+            </div>
+          </section>
         )}
       </div>
 
-      {retrato && (
-        <div className="flex flex-wrap items-center justify-end gap-2 mt-3 text-sm text-slate-500">
-          <span>{dados.total} {dados.total === 1 ? 'registro' : 'registros'} · página {Math.min(pagina, paginas)} de {paginas}</span>
-          <select value={tamanho} onChange={(e) => { setPagina(1); setSel([]); setTamanho(Number(e.target.value)); }}
-            className="h-9 px-2.5 border border-slate-200 dark:border-slate-600 rounded-lg text-sm bg-white dark:bg-slate-700" title="Linhas por página">
-            {TAMANHOS.map((n) => <option key={n} value={n}>{n} por página</option>)}
-          </select>
-          <button type="button" disabled={pagina <= 1} onClick={() => { setSel([]); setPagina((p) => p - 1); }} className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-600 disabled:opacity-40"><ChevronLeft className="w-4 h-4" /></button>
-          <button type="button" disabled={pagina >= paginas} onClick={() => { setSel([]); setPagina((p) => p + 1); }} className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-600 disabled:opacity-40"><ChevronRight className="w-4 h-4" /></button>
+      {/* Painel de filtros: edita os campos vivos; "Buscar" aplica. */}
+      {filtrosAbertos && (
+        <div className="fixed inset-0 z-50 flex justify-end">
+          <div className="absolute inset-0 bg-slate-900/40" onClick={() => setFiltrosAbertos(false)} />
+          <aside className="relative flex h-full w-[min(440px,100%)] flex-col bg-white shadow-[-20px_0_50px_-20px_rgba(15,23,42,.35)] dark:bg-slate-800">
+            <div className="flex items-center gap-3.5 border-b border-[#eef2f6] px-[22px] py-5 dark:border-slate-700">
+              <span className="grid h-11 w-11 flex-none place-items-center rounded-[14px] bg-slate-900 text-white dark:bg-white dark:text-slate-900">
+                <SlidersHorizontal className="h-[22px] w-[22px]" strokeWidth={2} />
+              </span>
+              <div className="flex flex-1 flex-col gap-0.5">
+                <span className="text-lg font-extrabold">Filtros</span>
+                <span className="text-[13px] text-slate-500 dark:text-slate-400">Refine quem aparece na lista</span>
+              </div>
+              <button type="button" onClick={() => setFiltrosAbertos(false)} aria-label="Fechar"
+                className="grid h-10 w-10 place-items-center rounded-xl text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700">
+                <X className="h-5 w-5" strokeWidth={2} />
+              </button>
+            </div>
+            <div className="flex min-w-0 flex-1 flex-col gap-6 overflow-y-auto p-[22px]">
+              <div className="flex flex-col gap-2.5">
+                <span className="text-xs font-bold tracking-[.06em] text-slate-500 dark:text-slate-400">SITUAÇÃO</span>
+                <div className="flex flex-wrap gap-2">
+                  {[['', 'Todas'] as [string, string], ...SITUACOES].map(([k, r]) => (
+                    <button key={k || 'todas'} type="button" onClick={() => setSituacao(k)}
+                      className={`h-10 rounded-xl border-[1.5px] px-3.5 text-sm font-semibold ${
+                        situacao === k ? 'border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-900' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200'
+                      }`}>
+                      {r}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="flex flex-col gap-2.5">
+                <span className="text-xs font-bold tracking-[.06em] text-slate-500 dark:text-slate-400">CRIADA EM</span>
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="flex flex-col gap-1 text-xs font-semibold text-slate-500 dark:text-slate-400">De
+                    <input type="date" value={de} onChange={(e) => setDe(e.target.value)} className={dataCls} />
+                  </label>
+                  <label className="flex flex-col gap-1 text-xs font-semibold text-slate-500 dark:text-slate-400">Até
+                    <input type="date" value={ate} onChange={(e) => setAte(e.target.value)} className={dataCls} />
+                  </label>
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 border-t border-[#eef2f6] px-[22px] py-4 dark:border-slate-700">
+              <button type="button" onClick={limpar} className="h-11 rounded-xl px-4 text-sm font-semibold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700">Limpar</button>
+              <div className="flex-1" />
+              <button type="button" onClick={buscar} className="flex h-11 items-center gap-2 rounded-xl bg-slate-900 px-5 text-sm font-bold text-white hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200">
+                <Search className="h-4 w-4" strokeWidth={2.2} /> Buscar
+              </button>
+            </div>
+          </aside>
         </div>
       )}
 
@@ -364,17 +526,17 @@ function AbaContas({ aba, onMudou }: { aba: AbaChave; onMudou: () => void }) {
 
       {acaoPendente && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4" onClick={() => !aplicando && setAcaoPendente(null)}>
-          <div className="w-full max-w-md rounded-xl bg-white dark:bg-slate-800 p-5 shadow-2xl space-y-3" onClick={(e) => e.stopPropagation()}>
+          <div className="w-full max-w-md space-y-3 rounded-[18px] bg-white p-5 shadow-2xl dark:bg-slate-800" onClick={(e) => e.stopPropagation()}>
             <h3 className="font-bold text-slate-800 dark:text-white">Recusar {marcadas.length} {marcadas.length === 1 ? 'conta' : 'contas'}</h3>
             <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">Motivo (obrigatório)
               <textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={3} maxLength={500} autoFocus
-                className="mt-1 w-full px-3 py-2 border border-slate-200 dark:border-slate-600 rounded-lg text-sm bg-white dark:bg-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500" />
+                className="mt-1 w-full rounded-xl border-[1.5px] border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-900 dark:border-slate-600 dark:bg-slate-700 dark:text-white" />
             </label>
             <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setAcaoPendente(null)} disabled={aplicando} className="h-9 px-3 rounded-lg text-sm font-semibold text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700">Cancelar</button>
+              <button type="button" onClick={() => setAcaoPendente(null)} disabled={aplicando} className="h-10 rounded-[10px] px-3 text-sm font-semibold text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700">Cancelar</button>
               <button type="button" data-sem-permissao="confirmação do modal; quem abre já passou pelo botão Recusar bloqueado" onClick={() => void aplicar('recusar')} disabled={aplicando || !motivo.trim()}
-                className="flex items-center gap-2 h-9 px-4 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white text-sm font-semibold">
-                {aplicando && <Loader2 className="w-4 h-4 animate-spin" />} Recusar
+                className="flex h-10 items-center gap-2 rounded-[10px] bg-red-600 px-4 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60">
+                {aplicando && <Loader2 className="h-4 w-4 animate-spin" />} Recusar
               </button>
             </div>
           </div>
