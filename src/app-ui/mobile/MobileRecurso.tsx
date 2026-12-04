@@ -21,7 +21,11 @@ import { printReport, type PrintOrientation } from '../../lib/printReport';
 import { RECURSOS, type AcaoDef, type CampoDef, type RecursoDef } from '../../lib/mobile/definicoes';
 import { api, enviarImagem, perfilAtual, type Pagina } from './api';
 import { JogoEditor } from './JogoEditor';
-import { Permissao } from '../../lib/permissoes/Permissao';
+import { Permissao, usePode } from '../../lib/permissoes/Permissao';
+import { definirPermissao } from '../../lib/permissoes/definir';
+
+/** Imprimir aparece sempre; sem a chave fica bloqueado (cadeado) e só avisa. Herda o "Ver" da tela. */
+const PERM_IMPRIMIR = definirPermissao({ chave: 'tela_mobile_recursos.mobile_recurso.imprimir', rotulo: 'Imprimir — Mobile Recurso', herda: 'tela_mobile_recursos.view' });
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row = Record<string, any>;
@@ -477,6 +481,7 @@ function FiltroSelect({ c, valor, onChange }: { c: CampoDef; valor: string; onCh
 export function MobileRecurso({ recurso, paiId = null, compacto = false }: { recurso: string; paiId?: string | null; compacto?: boolean }) {
   const def = RECURSOS[recurso];
   const { canView, canCreate, canEdit, canDelete } = usePermissions(perfilAtual());
+  const podeImprimir = usePode()(PERM_IMPRIMIR);
   const colunas = useMemo(() => def.campos.filter((c) => c.lista), [def]);
   const camposFiltro = useMemo(() => (def.filtros ?? []).map((f) => def.campos.find((c) => c.col === f)).filter(Boolean) as CampoDef[], [def]);
 
@@ -678,12 +683,11 @@ export function MobileRecurso({ recurso, paiId = null, compacto = false }: { rec
           </>
         )}
         {!compacto && (
-          <Permissao chave="tela_mobile_recursos.mobile_recurso.imprimir" rotulo="Imprimir — Mobile Recurso" herda="tela_mobile_recursos.view">
-            <button type="button" onClick={() => setImpressaoAberta(true)} disabled={imprimindo || dados.total === 0} title="Imprimir"
-              className="flex items-center gap-1.5 h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-600 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50 shrink-0 whitespace-nowrap">
-              {imprimindo ? <Loader2 className="w-4 h-4 animate-spin" /> : <Printer className="w-4 h-4" />} Imprimir
-            </button>
-          </Permissao>
+          <button type="button" data-sem-permissao="bloqueado por usePode(PERM_IMPRIMIR): sem a chave aparece com cadeado e avisa" aria-disabled={!podeImprimir} disabled={imprimindo || dados.total === 0} title={podeImprimir ? 'Imprimir' : 'Sem permissão para imprimir'}
+            onClick={() => { if (!podeImprimir) { toast.error('Sem permissão para imprimir.'); return; } setImpressaoAberta(true); }}
+            className={`flex items-center gap-1.5 h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-600 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50 shrink-0 whitespace-nowrap ${!podeImprimir ? 'opacity-50 cursor-not-allowed' : ''}`}>
+            {imprimindo ? <Loader2 className="w-4 h-4 animate-spin" /> : !podeImprimir ? <Lock className="w-4 h-4" /> : <Printer className="w-4 h-4" />} Imprimir
+          </button>
         )}
         {podeCriar && (
           <Permissao chave="tela_mobile_recursos.mobile_recurso.adicionar" rotulo="Adicionar — Mobile Recurso" herda="tela_mobile_recursos.view">
@@ -749,8 +753,8 @@ export function MobileRecurso({ recurso, paiId = null, compacto = false }: { rec
           <tbody>
             {carregando && dados.linhas.length === 0 ? (
               <tr><td colSpan={visiveis.length + 1 + (comLote ? 1 : 0)} className="px-3 py-6 text-center text-slate-400"><Loader2 className="w-5 h-5 animate-spin inline" /></td></tr>
-            ) : dados.linhas.length === 0 ? (
-              <tr><td colSpan={visiveis.length + 1 + (comLote ? 1 : 0)} className="px-3 py-6 text-center text-slate-400">{linhasVisiveis.length === 0 && dados.linhas.length > 0 ? 'Nenhuma linha desta página passa nos filtros de coluna.' : def.vazio ?? 'Nada cadastrado.'}</td></tr>
+            ) : linhasVisiveis.length === 0 ? (
+              <tr><td colSpan={visiveis.length + 1 + (comLote ? 1 : 0)} className="px-3 py-6 text-center text-slate-400">{dados.linhas.length > 0 ? 'Nenhuma linha desta página passa nos filtros de coluna.' : def.vazio ?? 'Nada cadastrado.'}</td></tr>
             ) : linhasVisiveis.map((r) => (
               <tr key={r.id} onClick={() => setEditando(r)} className="border-t border-slate-100 dark:border-slate-700 hover:bg-purple-50/50 dark:hover:bg-slate-700/40 cursor-pointer align-top">
                 {comLote && (
