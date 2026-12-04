@@ -13,6 +13,11 @@ export function gerarCodigoOtp(): string {
   return String(Math.floor(100000 + Math.random() * 900000))
 }
 
+/** Código do app: 6 dígitos de fonte criptográfica (o do site segue em gerarCodigoOtp). */
+export function gerarCodigoApp(): string {
+  return String(crypto.randomInt(100000, 1000000))
+}
+
 /** Primeira instância ativa e conectada (Z-API; o espelho 'meta' não tem token Z-API). */
 export async function escolherInstanciaWhatsApp() {
   const { supabaseAdmin } = await import('@/lib/supabase-admin')

@@ -5,7 +5,7 @@
  * POST confirmar      { otp_token, codigo } → 200 { ok: true }
  *
  * Erros (corpo { error: <CODIGO>, mensagem }):
- *   401 NAO_AUTENTICADO · 409 SEM_PERFIL · 409 MEMBRO_JA_VINCULADO
+ *   401 NAO_AUTENTICADO · 403 ACESSO_RECUSADO · 409 SEM_PERFIL · 409 MEMBRO_JA_VINCULADO
  *   429 LIMITE_TENTATIVAS · 400 DADOS_INVALIDOS · 404 MEMBRO_NAO_ENCONTRADO
  *   403 MEMBRO_INATIVO · 422 SEM_TELEFONE · 503 SERVICO_INDISPONIVEL · 502 ENVIO_FALHOU
  *   400 CODIGO_INVALIDO · 400 CODIGO_EXPIRADO
@@ -19,7 +19,7 @@ import { supabaseAdmin } from '@/lib/supabase-admin';
 import { validateCpf } from '@/lib/membroJwt';
 import { sendTextViaZApi } from '@/lib/whatsappSendService';
 import {
-  codigoConfere, criarTokenOtp, escolherInstanciaWhatsApp, gerarCodigoOtp, mascararTelefone, mensagemCodigo, membroAtivo,
+  codigoConfere, criarTokenOtp, escolherInstanciaWhatsApp, gerarCodigoApp, mascararTelefone, mensagemCodigo, membroAtivo,
 } from '@/lib/mobile/vinculoMembro';
 
 export const dynamic = 'force-dynamic';
@@ -49,13 +49,22 @@ async function uidDoToken(req: NextRequest): Promise<string | null> {
   return error || !data?.user ? null : data.user.id;
 }
 
-async function tentativasNaUltimaHora(uid: string) {
-  return prisma.appV3TentativaVinculo.count({
-    where: { authUserId: uid, criadoEm: { gt: new Date(Date.now() - 60 * 60 * 1000) } },
+/**
+ * Registra a tentativa ANTES de contar (a própria linha entra na conta), para que
+ * requisições paralelas não furem o limite. `soFalhas`: confirmar só conta erros.
+ */
+async function registrarEContar(uid: string, soFalhas: boolean) {
+  const linha = await prisma.appV3TentativaVinculo.create({ data: { authUserId: uid, sucesso: false }, select: { id: true } });
+  const total = await prisma.appV3TentativaVinculo.count({
+    where: {
+      authUserId: uid,
+      criadoEm: { gt: new Date(Date.now() - 60 * 60 * 1000) },
+      ...(soFalhas ? { sucesso: false } : {}),
+    },
   });
+  return { id: linha.id, estourou: total > MAX_TENTATIVAS_HORA };
 }
-const registrar = (uid: string, sucesso: boolean) =>
-  prisma.appV3TentativaVinculo.create({ data: { authUserId: uid, sucesso } });
+const marcarSucesso = (id: string) => prisma.appV3TentativaVinculo.update({ where: { id }, data: { sucesso: true } });
 
 async function jaVinculadoAOutro(memberId: string, perfilId: string) {
   const outro = await prisma.appV3Perfil.findFirst({
@@ -66,9 +75,8 @@ async function jaVinculadoAOutro(memberId: string, perfilId: string) {
 }
 
 async function enviarCodigo(uid: string, perfilId: string, body: { rol?: unknown; cpf?: unknown }) {
-  if ((await tentativasNaUltimaHora(uid)) >= MAX_TENTATIVAS_HORA) {
-    return erro(429, 'LIMITE_TENTATIVAS', 'Muitas tentativas. Tente de novo em uma hora.');
-  }
+  const tentativa = await registrarEContar(uid, false);
+  if (tentativa.estourou) return erro(429, 'LIMITE_TENTATIVAS', 'Muitas tentativas. Tente de novo em uma hora.');
   const rol = parseInt(String(body.rol ?? '').replace(/\D/g, ''), 10);
   const cpf = String(body.cpf ?? '');
   if (!Number.isFinite(rol) || rol <= 0 || !validateCpf(cpf)) {
@@ -82,11 +90,9 @@ async function enviarCodigo(uid: string, perfilId: string, body: { rol?: unknown
   });
   const membro = candidatos.find((m) => m.cpf && m.cpf.replace(/\D/g, '') === cpfDigitos) ?? null;
   if (!membro) {
-    await registrar(uid, false);
     return erro(404, 'MEMBRO_NAO_ENCONTRADO', 'Membro não encontrado. Confira o ROL e o CPF.');
   }
   if (!membroAtivo(membro)) {
-    await registrar(uid, false);
     return erro(403, 'MEMBRO_INATIVO', 'Seu cadastro não está ativo. Procure a secretaria da sua igreja.');
   }
   if (await jaVinculadoAOutro(membro.id, perfilId)) {
@@ -100,23 +106,21 @@ async function enviarCodigo(uid: string, perfilId: string, body: { rol?: unknown
   const instancia = await escolherInstanciaWhatsApp();
   if (!instancia) return erro(503, 'SERVICO_INDISPONIVEL', 'Serviço de mensagens temporariamente indisponível.');
 
-  const codigo = gerarCodigoOtp();
+  const codigo = gerarCodigoApp();
   const envio = await sendTextViaZApi(instancia, telefone, mensagemCodigo(codigo));
   if (envio.status === 'error') {
     console.error('[appv3/membro] envio do código falhou:', envio.error);
     return erro(502, 'ENVIO_FALHOU', 'Não foi possível enviar o código. Tente novamente.');
   }
-  await registrar(uid, true);
+  await marcarSucesso(tentativa.id);
   return ok({ otp_token: criarTokenOtp(uid, membro.id, codigo), telefone_mascarado: mascararTelefone(telefone) });
 }
 
 async function confirmar(uid: string, perfilId: string, body: { otp_token?: unknown; codigo?: unknown }) {
-  if ((await tentativasNaUltimaHora(uid)) >= MAX_TENTATIVAS_HORA) {
-    return erro(429, 'LIMITE_TENTATIVAS', 'Muitas tentativas. Tente de novo em uma hora.');
-  }
+  const tentativa = await registrarEContar(uid, true);
+  if (tentativa.estourou) return erro(429, 'LIMITE_TENTATIVAS', 'Muitas tentativas. Tente de novo em uma hora.');
   const r = codigoConfere(String(body.otp_token ?? ''), String(body.codigo ?? ''), uid);
   if (!r.ok) {
-    await registrar(uid, false);
     return erro(400, r.erro, r.erro === 'CODIGO_EXPIRADO' ? 'O código expirou. Peça um novo.' : 'Código incorreto.');
   }
 
@@ -129,7 +133,6 @@ async function confirmar(uid: string, perfilId: string, body: { otp_token?: unkn
     },
   });
   if (!membro || !membroAtivo(membro)) {
-    await registrar(uid, false);
     return erro(403, 'MEMBRO_INATIVO', 'Seu cadastro não está ativo. Procure a secretaria da sua igreja.');
   }
   if (await jaVinculadoAOutro(membro.id, perfilId)) {
@@ -143,20 +146,23 @@ async function confirmar(uid: string, perfilId: string, body: { otp_token?: unkn
 
   const agora = new Date();
   try {
-    await prisma.appV3Perfil.update({
-      where: { id: perfilId },
+    // Condicional: uma recusa da secretaria feita entre o envio e a confirmação prevalece.
+    const { count } = await prisma.appV3Perfil.updateMany({
+      where: { id: perfilId, NOT: { acesso: 'RECUSADO' } },
       data: {
         memberId: membro.id, churchId: membro.churchId, regionalId, campoId,
         acesso: 'APROVADO', acessoEm: agora, acessoMotivo: 'Confirmado por código no WhatsApp', acessoPor: null,
         vinculadoEm: agora, atualizadoEm: agora,
       },
     });
+    if (count === 0) return erro(403, 'ACESSO_RECUSADO', 'Seu acesso foi recusado. Procure a secretaria da sua igreja.');
   } catch (e) {
     if ((e as { code?: string }).code === 'P2002') {
       return erro(409, 'MEMBRO_JA_VINCULADO', 'Este cadastro já está ligado a outra conta do app.');
     }
     throw e;
   }
+  await marcarSucesso(tentativa.id);
   return ok({ ok: true });
 }
 
@@ -169,9 +175,11 @@ export async function POST(req: NextRequest, { params }: P) {
     if (!uid) return erro(401, 'NAO_AUTENTICADO', 'Entre na sua conta.');
     const perfil = await prisma.appV3Perfil.findUnique({
       where: { authUserId: uid },
-      select: { id: true, excluidoEm: true },
+      select: { id: true, excluidoEm: true, acesso: true },
     });
     if (!perfil || perfil.excluidoEm) return erro(409, 'SEM_PERFIL', 'Perfil do app não encontrado.');
+
+    if (perfil.acesso === 'RECUSADO') return erro(403, 'ACESSO_RECUSADO', 'Seu acesso foi recusado. Procure a secretaria da sua igreja.');
 
     const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
     return acao === 'enviar-codigo' ? await enviarCodigo(uid, perfil.id, body) : await confirmar(uid, perfil.id, body);
