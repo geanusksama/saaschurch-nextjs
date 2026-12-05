@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-05T00:52:43.999Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-05T18:11:41.485Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline 9662c7a384d15bf3
+-- Baseline a8f97ca063142d20
 
 -- Row Level Security
 alter table "public"."_prisma_migrations" enable row level security;
@@ -253,6 +253,8 @@ alter table "public"."member_title_history" enable row level security;
 alter table "public"."members" enable row level security;
 alter table "public"."messages" enable row level security;
 alter table "public"."meta_alertas" enable row level security;
+alter table "public"."meta_aniversario_config" enable row level security;
+alter table "public"."meta_aniversario_envio" enable row level security;
 alter table "public"."meta_app_config" enable row level security;
 alter table "public"."meta_formularios" enable row level security;
 alter table "public"."meta_paginas" enable row level security;

@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-05T00:52:43.996Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-05T18:11:41.482Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline 9662c7a384d15bf3
+-- Baseline a8f97ca063142d20
 
 -- NOT NULL das colunas sem default.
 -- Falha esperada quando a tabela ja tem linhas com valor nulo:
@@ -751,6 +751,10 @@ alter table "public"."messages" alter column "church_id" set not null;
 alter table "public"."messages" alter column "message_type" set not null;
 alter table "public"."meta_alertas" alter column "tipo" set not null;
 alter table "public"."meta_alertas" alter column "mensagem" set not null;
+alter table "public"."meta_aniversario_config" alter column "campo_id" set not null;
+alter table "public"."meta_aniversario_envio" alter column "campo_id" set not null;
+alter table "public"."meta_aniversario_envio" alter column "membro_id" set not null;
+alter table "public"."meta_aniversario_envio" alter column "data" set not null;
 alter table "public"."meta_formularios" alter column "campo_id" set not null;
 alter table "public"."meta_paginas" alter column "campo_id" set not null;
 alter table "public"."meta_paginas" alter column "token_cifrado" set not null;

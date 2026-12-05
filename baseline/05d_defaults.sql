@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-05T00:52:43.997Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-05T18:11:41.482Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline 9662c7a384d15bf3
+-- Baseline a8f97ca063142d20
 
 -- DEFAULT das colunas em tabelas que ja existem.
 -- Reafirma o default de todas elas: e idempotente e cobre o caso de um
@@ -1149,6 +1149,12 @@ alter table "public"."messages" alter column "status" set default 'pending'::cha
 alter table "public"."messages" alter column "created_at" set default CURRENT_TIMESTAMP;
 alter table "public"."meta_alertas" alter column "id" set default gen_random_uuid();
 alter table "public"."meta_alertas" alter column "criado_em" set default now();
+alter table "public"."meta_aniversario_config" alter column "ativo" set default false;
+alter table "public"."meta_aniversario_config" alter column "hora" set default 9;
+alter table "public"."meta_aniversario_config" alter column "igreja_ids" set default '{}'::uuid[];
+alter table "public"."meta_aniversario_config" alter column "valores" set default '{}'::jsonb;
+alter table "public"."meta_aniversario_config" alter column "atualizado_em" set default now();
+alter table "public"."meta_aniversario_envio" alter column "criado_em" set default now();
 alter table "public"."meta_app_config" alter column "id" set default 1;
 alter table "public"."meta_app_config" alter column "conexao_liberada" set default false;
 alter table "public"."meta_app_config" alter column "atualizado_em" set default now();

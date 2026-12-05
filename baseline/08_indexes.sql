@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-05T00:52:43.998Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-05T18:11:41.484Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline 9662c7a384d15bf3
+-- Baseline a8f97ca063142d20
 
 -- Indexes (exceto os criados por constraints)
 CREATE INDEX IF NOT EXISTS app_events_campo_id_status_idx ON public.app_events USING btree (campo_id, status);
@@ -615,6 +615,7 @@ CREATE INDEX IF NOT EXISTS members_member_type_idx ON public.members USING btree
 CREATE INDEX IF NOT EXISTS members_membership_status_idx ON public.members USING btree (membership_status);
 CREATE INDEX IF NOT EXISTS members_regional_id_idx ON public.members USING btree (regional_id);
 CREATE INDEX IF NOT EXISTS meta_alertas_resolvido_em_criado_em_idx ON public.meta_alertas USING btree (resolvido_em, criado_em);
+CREATE INDEX IF NOT EXISTS meta_aniversario_envio_campo_id_data_idx ON public.meta_aniversario_envio USING btree (campo_id, data);
 CREATE UNIQUE INDEX IF NOT EXISTS meta_formularios_campo_id_form_id_key ON public.meta_formularios USING btree (campo_id, form_id);
 CREATE UNIQUE INDEX IF NOT EXISTS meta_paginas_campo_id_page_id_key ON public.meta_paginas USING btree (campo_id, page_id);
 CREATE UNIQUE INDEX IF NOT EXISTS meta_potenciais_membros_campo_id_lead_id_key ON public.meta_potenciais_membros USING btree (campo_id, lead_id);

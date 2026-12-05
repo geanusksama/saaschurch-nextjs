@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-05T00:52:43.993Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-05T18:11:41.478Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline 9662c7a384d15bf3
+-- Baseline a8f97ca063142d20
 
 -- Tabelas (colunas, defaults, not null, identity, generated)
 
@@ -4017,6 +4017,25 @@ create table if not exists "public"."meta_alertas" (
   "resolvido_em" timestamp(6) with time zone,
   "resolvido_por" uuid,
   "origem" text
+);
+
+create table if not exists "public"."meta_aniversario_config" (
+  "campo_id" uuid not null,
+  "ativo" boolean default false not null,
+  "modelo_id" uuid,
+  "hora" smallint default 9 not null,
+  "igreja_ids" uuid[] default '{}'::uuid[] not null,
+  "valores" jsonb default '{}'::jsonb not null,
+  "atualizado_por" uuid,
+  "atualizado_em" timestamp(6) with time zone default now() not null
+);
+
+create table if not exists "public"."meta_aniversario_envio" (
+  "campo_id" uuid not null,
+  "membro_id" uuid not null,
+  "data" date not null,
+  "disparo_id" uuid,
+  "criado_em" timestamp(6) with time zone default now() not null
 );
 
 create table if not exists "public"."meta_app_config" (

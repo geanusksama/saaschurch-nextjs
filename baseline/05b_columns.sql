@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-05T00:52:43.994Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-05T18:11:41.479Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline 9662c7a384d15bf3
+-- Baseline a8f97ca063142d20
 
 -- Colunas: acrescenta o que faltar em tabelas ja existentes
 
@@ -3264,6 +3264,19 @@ alter table "public"."meta_alertas" add column if not exists "criado_em" timesta
 alter table "public"."meta_alertas" add column if not exists "resolvido_em" timestamp(6) with time zone;
 alter table "public"."meta_alertas" add column if not exists "resolvido_por" uuid;
 alter table "public"."meta_alertas" add column if not exists "origem" text;
+alter table "public"."meta_aniversario_config" add column if not exists "campo_id" uuid;
+alter table "public"."meta_aniversario_config" add column if not exists "ativo" boolean default false not null;
+alter table "public"."meta_aniversario_config" add column if not exists "modelo_id" uuid;
+alter table "public"."meta_aniversario_config" add column if not exists "hora" smallint default 9 not null;
+alter table "public"."meta_aniversario_config" add column if not exists "igreja_ids" uuid[] default '{}'::uuid[] not null;
+alter table "public"."meta_aniversario_config" add column if not exists "valores" jsonb default '{}'::jsonb not null;
+alter table "public"."meta_aniversario_config" add column if not exists "atualizado_por" uuid;
+alter table "public"."meta_aniversario_config" add column if not exists "atualizado_em" timestamp(6) with time zone default now() not null;
+alter table "public"."meta_aniversario_envio" add column if not exists "campo_id" uuid;
+alter table "public"."meta_aniversario_envio" add column if not exists "membro_id" uuid;
+alter table "public"."meta_aniversario_envio" add column if not exists "data" date;
+alter table "public"."meta_aniversario_envio" add column if not exists "disparo_id" uuid;
+alter table "public"."meta_aniversario_envio" add column if not exists "criado_em" timestamp(6) with time zone default now() not null;
 alter table "public"."meta_app_config" add column if not exists "id" integer default 1 not null;
 alter table "public"."meta_app_config" add column if not exists "app_id" text;
 alter table "public"."meta_app_config" add column if not exists "es_config_id" text;

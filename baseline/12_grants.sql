@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-05T00:52:44.000Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-05T18:11:41.485Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline 9662c7a384d15bf3
+-- Baseline a8f97ca063142d20
 
 -- Grants para os roles do Supabase
 grant usage on schema "public" to "anon";
@@ -735,6 +735,12 @@ grant delete, insert, references, select, trigger, truncate, update on table "pu
 grant delete, insert, references, select, trigger, truncate, update on table "public"."meta_alertas" to "anon";
 grant delete, insert, references, select, trigger, truncate, update on table "public"."meta_alertas" to "authenticated";
 grant delete, insert, references, select, trigger, truncate, update on table "public"."meta_alertas" to "service_role";
+grant delete, insert, references, select, trigger, truncate, update on table "public"."meta_aniversario_config" to "anon";
+grant delete, insert, references, select, trigger, truncate, update on table "public"."meta_aniversario_config" to "authenticated";
+grant delete, insert, references, select, trigger, truncate, update on table "public"."meta_aniversario_config" to "service_role";
+grant delete, insert, references, select, trigger, truncate, update on table "public"."meta_aniversario_envio" to "anon";
+grant delete, insert, references, select, trigger, truncate, update on table "public"."meta_aniversario_envio" to "authenticated";
+grant delete, insert, references, select, trigger, truncate, update on table "public"."meta_aniversario_envio" to "service_role";
 grant delete, insert, references, select, trigger, truncate, update on table "public"."meta_app_config" to "anon";
 grant delete, insert, references, select, trigger, truncate, update on table "public"."meta_app_config" to "authenticated";
 grant delete, insert, references, select, trigger, truncate, update on table "public"."meta_app_config" to "service_role";
