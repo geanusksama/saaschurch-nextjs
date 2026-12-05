@@ -1953,7 +1953,19 @@ export const COMPONENTES_PERMISSAO: DefPermissao[] = [
     "chave": "mobile_painel.painel.dashboard",
     "rotulo": "Dashboard de uso do app",
     "herda": "mobile_painel.view",
-    "arquivo": "src/app-ui/mobile/MobilePainel.tsx"
+    "arquivo": "src/app-ui/mobile/DashboardApp.tsx"
+  },
+  {
+    "chave": "mobile_painel.painel.exportar_detalhe",
+    "rotulo": "Exportar Excel — detalhe do dashboard",
+    "herda": "mobile_painel.view",
+    "arquivo": "src/app-ui/mobile/DetalheDashboard.tsx"
+  },
+  {
+    "chave": "mobile_painel.painel.imprimir_detalhe",
+    "rotulo": "Imprimir — detalhe do dashboard",
+    "herda": "mobile_painel.view",
+    "arquivo": "src/app-ui/mobile/DetalheDashboard.tsx"
   },
   {
     "chave": "notifications.notifications.editar",
