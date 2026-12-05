@@ -2094,6 +2094,30 @@ export const COMPONENTES_PERMISSAO: DefPermissao[] = [
     "arquivo": "src/app-ui/pastoral/JourneySends.tsx"
   },
   {
+    "chave": "pastoral_visits.pastoral_aniversariantes.configurar",
+    "rotulo": "Configurar parabéns automático",
+    "herda": "pastoral_visits.pastoral_hub.aniversariantes",
+    "arquivo": "src/app-ui/pastoral/PastoralAniversariantes.tsx"
+  },
+  {
+    "chave": "pastoral_visits.pastoral_aniversariantes.desligar",
+    "rotulo": "Desligar parabéns automático",
+    "herda": "pastoral_visits.pastoral_aniversariantes.configurar",
+    "arquivo": "src/app-ui/pastoral/PastoralAniversariantes.tsx"
+  },
+  {
+    "chave": "pastoral_visits.pastoral_aniversariantes.imprimir",
+    "rotulo": "Imprimir aniversariantes de hoje",
+    "herda": "pastoral_visits.pastoral_hub.aniversariantes",
+    "arquivo": "src/app-ui/pastoral/PastoralAniversariantes.tsx"
+  },
+  {
+    "chave": "pastoral_visits.pastoral_aniversariantes.ligar",
+    "rotulo": "Ligar parabéns automático",
+    "herda": "pastoral_visits.pastoral_aniversariantes.configurar",
+    "arquivo": "src/app-ui/pastoral/PastoralAniversariantes.tsx"
+  },
+  {
     "chave": "pastoral_visits.pastoral_attendance_detail.adicionar",
     "rotulo": "+ Adicionar • — Pastoral Attendance Detail",
     "herda": "pastoral_visits.view",
@@ -2188,6 +2212,12 @@ export const COMPONENTES_PERMISSAO: DefPermissao[] = [
     "rotulo": "Desconectar marcados — Pastoral Distribuicao",
     "herda": "pastoral_visits.view",
     "arquivo": "src/app-ui/pastoral/PastoralDistribuicao.tsx"
+  },
+  {
+    "chave": "pastoral_visits.pastoral_hub.aniversariantes",
+    "rotulo": "Aniversariantes (parabéns automático) — Pastoral Hub",
+    "herda": "whatsapp_campaigns.view",
+    "arquivo": "src/app-ui/pastoral/PastoralHub.tsx"
   },
   {
     "chave": "pastoral_visits.pastoral_hub.envio_em_massa",

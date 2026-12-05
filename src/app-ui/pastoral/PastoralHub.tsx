@@ -109,17 +109,45 @@ export default function PastoralHub() {
           {grupo === 'disparos' && canMassSend && (
             <>
               <Permissao chave="pastoral_visits.pastoral_hub.envio_em_massa" rotulo="Envio em Massa — Pastoral Hub" herda="whatsapp_campaigns.view">
-                {tabBtn('mass-send', Send, 'Envio em Massa')}
+                <button
+                  type="button"
+                  onClick={() => setTab('mass-send')}
+                  className={`h-9 px-4 rounded-lg text-sm font-semibold inline-flex items-center gap-2 transition-colors ${tab === 'mass-send' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+                >
+                  <Send className="w-4 h-4" />
+                  Envio em Massa
+                </button>
               </Permissao>
               <Permissao chave="pastoral_visits.pastoral_hub.aniversariantes" rotulo="Aniversariantes (parabéns automático) — Pastoral Hub" herda="whatsapp_campaigns.view">
-                {tabBtn('aniversariantes', CakeSlice, 'Aniversariantes')}
+                <button
+                  type="button"
+                  onClick={() => setTab('aniversariantes')}
+                  className={`h-9 px-4 rounded-lg text-sm font-semibold inline-flex items-center gap-2 transition-colors ${tab === 'aniversariantes' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+                >
+                  <CakeSlice className="w-4 h-4" />
+                  Aniversariantes
+                </button>
               </Permissao>
               {tabBtn('cronograma', CalendarClock, 'Cronograma')}
               <Permissao chave="pastoral_visits.pastoral_hub.envios" rotulo="Envios — Pastoral Hub" herda="pastoral_visits.view">
-                {tabBtn('sends', MessagesSquare, 'Envios')}
+                <button
+                  type="button"
+                  onClick={() => setTab('sends')}
+                  className={`h-9 px-4 rounded-lg text-sm font-semibold inline-flex items-center gap-2 transition-colors ${tab === 'sends' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+                >
+                  <MessagesSquare className="w-4 h-4" />
+                  Envios
+                </button>
               </Permissao>
               <Permissao chave="pastoral_visits.pastoral_hub.importacoes" rotulo="Importações — Pastoral Hub" herda="pastoral_visits.view">
-                {tabBtn('imports', FileSpreadsheet, 'Importações')}
+                <button
+                  type="button"
+                  onClick={() => setTab('imports')}
+                  className={`h-9 px-4 rounded-lg text-sm font-semibold inline-flex items-center gap-2 transition-colors ${tab === 'imports' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+                >
+                  <FileSpreadsheet className="w-4 h-4" />
+                  Importações
+                </button>
               </Permissao>
             </>
           )}

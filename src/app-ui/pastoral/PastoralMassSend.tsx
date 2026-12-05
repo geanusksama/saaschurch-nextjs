@@ -46,7 +46,10 @@ import { exportRows } from './exportUtils';
 import ImportCsvModal, { downloadTemplate } from './ImportCsvModal';
 import ConversationModal from './ConversationModal';
 import { toast } from 'sonner';
-import { Permissao } from '../../lib/permissoes/Permissao';
+import { Permissao, usePode } from '../../lib/permissoes/Permissao';
+import { definirPermissao } from '../../lib/permissoes/definir';
+
+const PERM_FILTRO_ANIVERSARIO = definirPermissao({ chave: 'pastoral_visits.pastoral_mass_send.filtro_aniversariantes', rotulo: 'Filtro de aniversariantes — Pastoral Mass Send', herda: 'pastoral_visits.view' });
 import { usePrecosMeta } from '../../lib/meta/usePrecosMeta';
 import { textoEstimativa } from '../../lib/meta/custoFormato';
 
@@ -302,6 +305,7 @@ export default function PastoralMassSend() {
   // instâncias
   const { instances, isLoading: loadingInstances, refetch: refetchInstances } = useWhatsAppInstances();
   const { canCreate } = usePermissions(currentProfileType());
+  const pode = usePode();
   const canSendCampaign = canCreate('whatsapp_campaigns');
   const [selectedInstances, setSelectedInstances] = useState<Set<string>>(new Set());
 
@@ -858,8 +862,7 @@ export default function PastoralMassSend() {
             </select>
           </div>
         )}
-        {source === 'members' && (
-          <Permissao chave="pastoral_visits.pastoral_mass_send.filtro_aniversariantes" rotulo="Filtro de aniversariantes — Pastoral Mass Send" herda="pastoral_visits.view">
+        {source === 'members' && pode(PERM_FILTRO_ANIVERSARIO) && (
             <div className="flex flex-col gap-1">
               <label className="text-xs font-medium text-slate-500">Aniversariantes</label>
               <select value={aniversario} onChange={e => setAniversario(e.target.value as '' | 'hoje' | 'semana' | 'mes')}
@@ -870,7 +873,6 @@ export default function PastoralMassSend() {
                 <option value="mes">Este mês</option>
               </select>
             </div>
-          </Permissao>
         )}
         <div className="flex flex-col gap-1 flex-1 min-w-[180px]">
           <label className="text-xs font-medium text-slate-500">Nome, ROL ou telefone</label>

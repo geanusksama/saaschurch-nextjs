@@ -22,6 +22,7 @@ import { definirPermissao } from '../../../lib/permissoes/definir';
 import RelatoriosAtendimento from './RelatoriosAtendimento';
 import { origemDaConversa, type OrigemConversa } from '@/lib/whatsapp/origemConversa';
 
+const PERM_FILTRO_NUMERO = definirPermissao({ chave: 'whatsapp_inbox.whats_app_inbox.filtro_numero', rotulo: 'Filtro por número (Z-API / Oficial) — Whats App Inbox', herda: 'whatsapp_inbox.view' })
 const PERM_PASSAR_AGENTE = definirPermissao({ chave: 'whatsapp_inbox.whats_app_inbox.passar_para_agente', rotulo: 'Passar conversa para agente de IA — Whats App Inbox', herda: 'whatsapp_inbox.view' })
 
 // ── helpers ───────────────────────────────────────────────────────────────────
@@ -944,8 +945,7 @@ export default function WhatsAppInbox() {
             </div>
           </div>
 
-          {temOficial && (
-            <Permissao chave="whatsapp_inbox.whats_app_inbox.filtro_numero" rotulo="Filtro por número (Z-API / Oficial) — Whats App Inbox" herda="whatsapp_inbox.view">
+          {temOficial && pode(PERM_FILTRO_NUMERO) && (
               <div className="flex gap-1 px-3 pt-2" role="group" aria-label="Filtrar por número">
                 {([
                   { key: 'todos', label: 'Todos', ativo: 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' },
@@ -958,7 +958,6 @@ export default function WhatsAppInbox() {
                   </button>
                 ))}
               </div>
-            </Permissao>
           )}
 
           <div className="flex border-b border-slate-100 dark:border-slate-700">

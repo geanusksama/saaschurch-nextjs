@@ -165,14 +165,18 @@ export default function PastoralAniversariantes() {
               className="inline-flex h-10 items-center gap-2 rounded-[10px] border border-slate-200 bg-white px-3.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">
               <Save className="size-4" /> Salvar
             </button>
-            {dados.config.ativo ? (
+          </Permissao>
+          {dados.config.ativo ? (
+            <Permissao chave="pastoral_visits.pastoral_aniversariantes.desligar" rotulo="Desligar parabéns automático" herda="pastoral_visits.pastoral_aniversariantes.configurar">
               <button type="button" disabled={salvando} onClick={() => void salvar({ ...form, ativo: false })}
                 className="inline-flex h-10 items-center gap-2 rounded-[10px] bg-red-600 px-3.5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60">Desligar</button>
-            ) : (
+            </Permissao>
+          ) : (
+            <Permissao chave="pastoral_visits.pastoral_aniversariantes.ligar" rotulo="Ligar parabéns automático" herda="pastoral_visits.pastoral_aniversariantes.configurar">
               <button type="button" disabled={salvando || !dados.conectado || !form.modeloId} onClick={() => setConfirmarLigar(true)}
                 className="inline-flex h-10 items-center gap-2 rounded-[10px] bg-emerald-600 px-3.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60">Ligar</button>
-            )}
-          </Permissao>
+            </Permissao>
+          )}
           <span className="text-xs text-slate-500 dark:text-slate-400">
             Já entraram no parabéns este mês: {dados.enviadosNoMes}. Respostas chegam em WhatsApp Geral → Conversas (Oficial) e o agente de IA atende.
           </span>
@@ -187,10 +191,12 @@ export default function PastoralAniversariantes() {
               Só membros ATIVO{form.igrejaIds.length ? ' da igreja escolhida' : ' do campo'}. {comCelular} com celular válido{estimativaHoje ? ` · ${estimativaHoje}` : ''}
             </p>
           </div>
+          <Permissao chave="pastoral_visits.pastoral_aniversariantes.imprimir" rotulo="Imprimir aniversariantes de hoje" herda="pastoral_visits.pastoral_hub.aniversariantes">
           <button type="button" disabled={!linhas.length} onClick={() => setImpressao(true)}
             className="inline-flex h-9 items-center gap-2 rounded-[10px] border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">
             <Printer className="size-4" /> Imprimir
           </button>
+          </Permissao>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
