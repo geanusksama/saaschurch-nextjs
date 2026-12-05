@@ -2,6 +2,18 @@
   "_comoUsar": "Lista exibida na telinha 'Nova versão disponível' (src/components/pwa/ServiceWorkerRegister.tsx). A cada versão, acrescente uma entrada NO TOPO com a data e o que mudou, em linguagem simples para quem usa o sistema. A telinha mostra só a primeira entrada.",
   "versoes": [
     {
+      "data": "2026-12-05",
+      "titulo": "Comunicação organizada e WhatsApp oficial pronto para usar",
+      "itens": [
+        "Gestão de Comunicação agrupada em Atendimento e Disparos.",
+        "Conversas: filtro Todos / Z-API / Oficial Meta e cor em cada conversa para saber de qual número veio.",
+        "Envio em Massa: filtro de aniversariantes (hoje, próximos 7 dias, este mês; só membros ativos).",
+        "Nova aba Aniversariantes: parabéns automático todo dia pelo número oficial (liga quando quiser).",
+        "Meta Oficial: modelos em tabela, modelos prontos para enviar à aprovação, perfil do WhatsApp e lista 'Pronto para enviar'.",
+        "O agente responde quem escrever no número oficial e indica o WhatsApp da secretaria para atendimentos."
+      ]
+    },
+    {
       "data": "2026-12-04",
       "titulo": "Financeiro, relatórios, WhatsApp oficial e app da igreja",
       "itens": [
