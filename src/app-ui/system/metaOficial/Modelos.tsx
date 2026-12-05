@@ -1,9 +1,11 @@
 /**
  * Meta Oficial → Modelos. Lista (tabela no computador, cartões no celular), busca, filtro por situação,
  * atualizar (sincroniza com a Meta), criar, duplicar e excluir com confirmação na própria linha.
+ * Kit de modelos iniciais: cada um abre no editor para a igreja revisar antes de enviar à Meta.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Copy, FileText, Loader2, Plus, RefreshCw, Search, Smartphone, Trash2 } from 'lucide-react';
+import { Copy, FileText, Loader2, Plus, RefreshCw, Search, Smartphone, Sparkles, Trash2, X } from 'lucide-react';
+import { MODELOS_INICIAIS } from '../../../lib/meta/modelosIniciais';
 import { apiBase } from '../../../lib/apiBase';
 import { cabecalhos, lerErro } from '../../../lib/meta/clienteHttp';
 import { ROTULO_STATUS, type RascunhoModelo, type VariavelModelo } from '../../../lib/meta/modelos';
@@ -88,10 +90,11 @@ export default function Modelos({ irPara }: { irPara: (aba: string) => void }) {
   const [busca, setBusca] = useState('');
   const [situacao, setSituacao] = useState('');
   const [atualizando, setAtualizando] = useState(false);
-  const [editor, setEditor] = useState<{ inicial: RascunhoModelo | null } | null>(null);
+  const [editor, setEditor] = useState<{ inicial: RascunhoModelo | null; titulo?: string } | null>(null);
   const [confirmando, setConfirmando] = useState<string | null>(null);
   const [excluindo, setExcluindo] = useState(false);
   const [aviso, setAviso] = useState('');
+  const [kitAberto, setKitAberto] = useState(false);
 
   const [recarga, setRecarga] = useState(0);
   const carregar = useCallback(() => setRecarga((n) => n + 1), []);
@@ -280,7 +283,48 @@ export default function Modelos({ irPara }: { irPara: (aba: string) => void }) {
             <Plus className="h-[19px] w-[19px]" strokeWidth={2.2} /> Novo modelo
           </button>
         </Permissao>
+        <Permissao chave="whatsapp_oficial.modelos.kit_inicial" rotulo="Modelos prontos (kit inicial)" herda="whatsapp_oficial.modelos.criar">
+          <button type="button" className={botaoSecG} onClick={() => setKitAberto((v) => !v)} aria-expanded={kitAberto}>
+            <Sparkles className="h-[19px] w-[19px]" /> Modelos prontos
+          </button>
+        </Permissao>
       </div>
+
+      {kitAberto && (
+        <section aria-label="Modelos prontos" className="rounded-[18px] border border-[#e8ecf1] bg-white p-4 md:rounded-[22px] md:p-5 dark:border-slate-700 dark:bg-slate-800">
+          <div className="mb-3 flex items-start justify-between gap-3">
+            <div>
+              <h3 className="text-[15px] font-bold">Modelos prontos para começar</h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Abra um, revise o texto e envie para a Meta aprovar. A aprovação não tem custo; o envio às pessoas é cobrado pela Meta conforme a categoria.
+              </p>
+            </div>
+            <button type="button" aria-label="Fechar modelos prontos" className={botaoSec} onClick={() => setKitAberto(false)}><X className="size-4" /></button>
+          </div>
+          <ul className="grid gap-2 md:grid-cols-2">
+            {MODELOS_INICIAIS.map((k) => {
+              const existe = modelos.some((m) => m.nome === k.rascunho.nome);
+              return (
+                <li key={k.rascunho.nome} className="flex flex-col gap-2 rounded-2xl border border-slate-200 p-3 dark:border-slate-600">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-semibold">{k.titulo}</span>
+                    <span className="text-[11px] text-slate-500">{ROTULO_CATEGORIA[k.rascunho.categoria]}</span>
+                  </div>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">{k.descricao}</p>
+                  <p className="line-clamp-3 rounded-xl bg-slate-50 p-2 text-xs text-slate-700 dark:bg-slate-900/50 dark:text-slate-300">{k.rascunho.corpo}</p>
+                  {existe ? (
+                    <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">Já está na lista de modelos</span>
+                  ) : (
+                    <button type="button" className={`${botaoSec} self-start`} disabled={!conectado} onClick={() => setEditor({ inicial: k.rascunho, titulo: `Revisar modelo pronto: ${k.titulo}` })}>
+                      Revisar e enviar para aprovação
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
       {aviso && <p role="alert" className="rounded-2xl border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 px-3 py-2 text-sm text-red-700 dark:text-red-300">{aviso}</p>}
 
@@ -341,6 +385,7 @@ export default function Modelos({ irPara }: { irPara: (aba: string) => void }) {
       {editor && (
         <EditorModelo
           inicial={editor.inicial}
+          tituloJanela={editor.titulo}
           onFechar={() => setEditor(null)}
           onCriado={() => {
             setEditor(null);

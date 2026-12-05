@@ -39,10 +39,13 @@ export default function EditorModelo({
   inicial,
   onFechar,
   onCriado,
+  tituloJanela,
 }: {
   inicial: RascunhoModelo | null;
   onFechar: () => void;
   onCriado: () => void;
+  /** Título da janela; padrão: "Duplicar modelo" (com inicial) ou "Novo modelo de mensagem". */
+  tituloJanela?: string;
 }) {
   const [titulo, setTitulo] = useState('');
   const [nome, setNome] = useState(inicial?.nome ?? '');
@@ -199,11 +202,11 @@ export default function EditorModelo({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={inicial ? 'Duplicar modelo' : 'Novo modelo'}
+        aria-label={tituloJanela ?? (inicial ? 'Duplicar modelo' : 'Novo modelo')}
         className="flex h-full w-full flex-col bg-[#f4f6f8] dark:bg-slate-900 shadow-xl lg:max-w-5xl"
       >
         <div className="flex items-center justify-between gap-3 border-b border-[#e8ecf1] bg-white px-4 py-3 md:px-7 dark:border-slate-700 dark:bg-slate-800">
-          <h2 className="text-[17px] font-bold text-slate-900 dark:text-slate-100">{inicial ? 'Duplicar modelo' : 'Novo modelo de mensagem'}</h2>
+          <h2 className="text-[17px] font-bold text-slate-900 dark:text-slate-100">{tituloJanela ?? (inicial ? 'Duplicar modelo' : 'Novo modelo de mensagem')}</h2>
           <button
             type="button"
             onClick={onFechar}
