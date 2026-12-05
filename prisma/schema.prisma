@@ -6143,3 +6143,30 @@ model MetaWhatsappExclusao {
   @@unique([campoId, telefone])
   @@map("meta_whatsapp_exclusoes")
 }
+
+/// Parabéns automático pelo número oficial (Meta): configuração por campo.
+model MetaAniversarioConfig {
+  campoId       String   @id @map("campo_id") @db.Uuid
+  ativo         Boolean  @default(false)
+  modeloId      String?  @map("modelo_id") @db.Uuid
+  hora          Int      @default(9) @db.SmallInt
+  igrejaIds     String[] @default([]) @map("igreja_ids") @db.Uuid
+  valores       Json     @default("{}")
+  atualizadoPor String?  @map("atualizado_por") @db.Uuid
+  atualizadoEm  DateTime @default(now()) @map("atualizado_em") @db.Timestamptz(6)
+
+  @@map("meta_aniversario_config")
+}
+
+/// Quem já entrou no parabéns automático em cada dia (impede repetir no mesmo dia).
+model MetaAniversarioEnvio {
+  campoId   String   @map("campo_id") @db.Uuid
+  membroId  String   @map("membro_id") @db.Uuid
+  data      DateTime @db.Date
+  disparoId String?  @map("disparo_id") @db.Uuid
+  criadoEm  DateTime @default(now()) @map("criado_em") @db.Timestamptz(6)
+
+  @@id([campoId, membroId, data])
+  @@index([campoId, data])
+  @@map("meta_aniversario_envio")
+}

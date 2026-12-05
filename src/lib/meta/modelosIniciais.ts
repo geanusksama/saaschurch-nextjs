@@ -1,7 +1,8 @@
 /**
  * Kit de modelos iniciais do número oficial (spec 2026-12-05 §3.5). Cada um abre no editor
  * de modelo para a igreja revisar antes de mandar à Meta; nada é enviado sozinho.
- * A Meta decide a categoria final na análise.
+ * A Meta decide a categoria final na análise. O nome da igreja vai como texto livre ({{2}}):
+ * o nome no cadastro das igrejas traz código ("01-011-003 - INDAIATUBA"), que não cabe num parabéns.
  */
 import type { RascunhoModelo } from './modelos'
 
@@ -21,7 +22,7 @@ export const MODELOS_INICIAIS: ModeloInicial[] = [
       rodape: SAIR,
       variaveis: [
         { posicao: 1, tipo: 'nome', exemplo: 'Maria' },
-        { posicao: 2, tipo: 'igreja', exemplo: 'Assembleia de Deus Campinas' },
+        { posicao: 2, tipo: 'livre', exemplo: 'Assembleia de Deus Campinas' },
       ],
     },
   },
@@ -35,7 +36,7 @@ export const MODELOS_INICIAIS: ModeloInicial[] = [
       rodape: SAIR,
       variaveis: [
         { posicao: 1, tipo: 'nome', exemplo: 'João' },
-        { posicao: 2, tipo: 'igreja', exemplo: 'Assembleia de Deus Campinas' },
+        { posicao: 2, tipo: 'livre', exemplo: 'Assembleia de Deus Campinas' },
         { posicao: 3, tipo: 'livre', exemplo: 'o culto de domingo será às 18h' },
       ],
     },
@@ -66,7 +67,7 @@ export const MODELOS_INICIAIS: ModeloInicial[] = [
       rodape: SAIR,
       variaveis: [
         { posicao: 1, tipo: 'nome', exemplo: 'Carlos' },
-        { posicao: 2, tipo: 'igreja', exemplo: 'Assembleia de Deus Campinas' },
+        { posicao: 2, tipo: 'livre', exemplo: 'Assembleia de Deus Campinas' },
       ],
     },
   },
