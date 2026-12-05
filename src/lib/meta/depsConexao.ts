@@ -3,14 +3,23 @@ import { cifrar, decifrar } from './cifra'
 import { criarGraph } from './graph'
 import { trocarCodigo, registrarNumero, assinarWebhookDaConta, cancelarAssinaturaWebhook, lerStatusNumero, gerarPin } from './conexaoMeta'
 import { lerConfigMeta, ErroConfigMeta } from './configMeta'
-import { ErroServico, type Dependencias } from './servicoConexao'
+import { ErroServico, MSG_TOKEN_ILEGIVEL, type Dependencias } from './servicoConexao'
 import * as repo from './conexaoRepo'
 import { sincronizarInstanciaDoCampo } from './instanciaOficial'
+
+/**
+ * Fora de produção (ex.: next dev ligado ao banco de uma igreja), a chave de cifra local não é a
+ * da VPS: não decifrar o token é esperado e NÃO pode marcar a conexão real como "erro"
+ * (aconteceu em 05/12/2026 com Campinas). Em produção o comportamento é o de sempre.
+ */
+const repoDaConexao: Dependencias['repo'] = process.env.NODE_ENV === 'production'
+  ? repo
+  : { ...repo, marcarErro: async (campoId, msg) => { if (msg !== MSG_TOKEN_ILEGIVEL) await repo.marcarErro(campoId, msg) } }
 
 export async function montarDependencias(): Promise<Dependencias> {
   const config = await lerConfigMeta()
   return {
-    repo,
+    repo: repoDaConexao,
     graph: criarGraph({ versao: config.graphVersion }),
     config,
     sincronizarInstancia: sincronizarInstanciaDoCampo,
