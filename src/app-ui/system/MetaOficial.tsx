@@ -1,11 +1,11 @@
 /**
  * Sistema → Meta Oficial: central do WhatsApp Oficial (Meta) com abas (?aba=).
- * Só configuração do número oficial: Visão geral, Conexão, Modelos e App (só master).
+ * Só configuração do número oficial: Visão geral, Conexão, Perfil, Modelos e App (só master).
  * O trabalho do dia a dia (conversas e disparos) fica em Comunicação, para Z-API e oficial.
  */
 import { useRef, type KeyboardEvent } from 'react';
 import { useSearchParams } from 'react-router';
-import { BadgeCheck, LayoutDashboard, Smartphone, FileText, ShieldCheck } from 'lucide-react';
+import { BadgeCheck, LayoutDashboard, Smartphone, FileText, ShieldCheck, UserRound } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { definirPermissao } from '../../lib/permissoes/definir';
 import { usePode } from '../../lib/permissoes/Permissao';
@@ -13,11 +13,15 @@ import WhatsAppOficial from './WhatsAppOficial';
 import MetaAppConfig from './MetaAppConfig';
 import VisaoGeral from './metaOficial/VisaoGeral';
 import Modelos from './metaOficial/Modelos';
+import Perfil from './metaOficial/Perfil';
 
 // Chaves que as rotas /api/meta/whatsapp/modelos* já exigem (exigirPermissao).
 export const PERM_MODELOS_VER = definirPermissao({ chave: 'whatsapp_oficial.modelos.view', rotulo: 'Modelos de mensagem (WhatsApp Oficial)', herda: 'whatsapp_oficial.view' });
 export const PERM_MODELOS_CRIAR = definirPermissao({ chave: 'whatsapp_oficial.modelos.criar', rotulo: 'Criar modelo de mensagem', herda: 'whatsapp_oficial.modelos.view' });
 export const PERM_MODELOS_EXCLUIR = definirPermissao({ chave: 'whatsapp_oficial.modelos.excluir', rotulo: 'Excluir modelo de mensagem', herda: 'whatsapp_oficial.modelos.view' });
+
+// Chave que GET /api/meta/whatsapp/perfil exige; o botão de salvar usa whatsapp_oficial.perfil.editar (Perfil.tsx).
+export const PERM_PERFIL_VER = definirPermissao({ chave: 'whatsapp_oficial.perfil.view', rotulo: 'Perfil do WhatsApp (WhatsApp Oficial)', herda: 'whatsapp_oficial.view' });
 
 // Chaves que as rotas /api/meta/whatsapp/envio* exigem (exigirPermissao). A aba Envio saiu
 // da central (05/12/2026), mas as rotas e o parabéns automático continuam usando estas chaves.
@@ -30,6 +34,7 @@ type Aba = { id: string; rotulo: string; icone: LucideIcon };
 const ABAS: Aba[] = [
   { id: 'visao-geral', rotulo: 'Visão geral', icone: LayoutDashboard },
   { id: 'conexao', rotulo: 'Conexão', icone: Smartphone },
+  { id: 'perfil', rotulo: 'Perfil', icone: UserRound },
   { id: 'modelos', rotulo: 'Modelos', icone: FileText },
   { id: 'app', rotulo: 'App', icone: ShieldCheck },
 ];
@@ -51,6 +56,7 @@ export default function MetaOficial() {
   const visiveis = ABAS.filter((a) => {
     if (a.id === 'app') return master;
     if (a.id === 'modelos') return pode(PERM_MODELOS_VER);
+    if (a.id === 'perfil') return pode(PERM_PERFIL_VER);
     return true;
   });
   const pedida = params.get('aba') ?? 'visao-geral';
@@ -124,6 +130,7 @@ export default function MetaOficial() {
       <div role="tabpanel" id={`painel-${ativa}`} aria-labelledby={`aba-${ativa}`} tabIndex={0}>
         {ativa === 'visao-geral' && <VisaoGeral irPara={abrir} podeModelos={pode(PERM_MODELOS_VER)} />}
         {ativa === 'conexao' && <WhatsAppOficial embutido />}
+        {ativa === 'perfil' && <Perfil irPara={abrir} />}
         {ativa === 'modelos' && <Modelos irPara={abrir} />}
         {ativa === 'app' && master && <MetaAppConfig embutido />}
       </div>

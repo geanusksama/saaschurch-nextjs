@@ -4896,6 +4896,18 @@ export const COMPONENTES_PERMISSAO: DefPermissao[] = [
     "arquivo": "src/app-ui/system/MetaOficial.tsx"
   },
   {
+    "chave": "whatsapp_oficial.modelos.imprimir",
+    "rotulo": "Imprimir modelos",
+    "herda": "whatsapp_oficial.modelos.view",
+    "arquivo": "src/app-ui/system/metaOficial/Modelos.tsx"
+  },
+  {
+    "chave": "whatsapp_oficial.modelos.kit_inicial",
+    "rotulo": "Modelos prontos (kit inicial)",
+    "herda": "whatsapp_oficial.modelos.criar",
+    "arquivo": "src/app-ui/system/metaOficial/Modelos.tsx"
+  },
+  {
     "chave": "whatsapp_oficial.modelos.sugerir",
     "rotulo": "Sugerir modelo com IA",
     "herda": "whatsapp_oficial.modelos.criar",
@@ -4904,6 +4916,18 @@ export const COMPONENTES_PERMISSAO: DefPermissao[] = [
   {
     "chave": "whatsapp_oficial.modelos.view",
     "rotulo": "Modelos de mensagem (WhatsApp Oficial)",
+    "herda": "whatsapp_oficial.view",
+    "arquivo": "src/app-ui/system/MetaOficial.tsx"
+  },
+  {
+    "chave": "whatsapp_oficial.perfil.editar",
+    "rotulo": "Editar perfil do WhatsApp",
+    "herda": "whatsapp_oficial.perfil.view",
+    "arquivo": "src/app-ui/system/metaOficial/Perfil.tsx"
+  },
+  {
+    "chave": "whatsapp_oficial.perfil.view",
+    "rotulo": "Perfil do WhatsApp (WhatsApp Oficial)",
     "herda": "whatsapp_oficial.view",
     "arquivo": "src/app-ui/system/MetaOficial.tsx"
   },
