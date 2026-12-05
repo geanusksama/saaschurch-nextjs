@@ -2,6 +2,23 @@
   "_comoUsar": "Lista exibida na telinha 'Nova versão disponível' (src/components/pwa/ServiceWorkerRegister.tsx). A cada versão, acrescente uma entrada NO TOPO com a data e o que mudou, em linguagem simples para quem usa o sistema. A telinha mostra só a primeira entrada.",
   "versoes": [
     {
+      "data": "2026-12-04",
+      "titulo": "Financeiro, relatórios, WhatsApp oficial e app da igreja",
+      "itens": [
+        "Financeiro: saldo acumulado, fechamento do caixa, extrato bancário e impressão configurável.",
+        "Importação do extrato com prévia para conferir antes de gravar, com a forma de pagamento em cada linha.",
+        "Novos Relatórios de Secretaria e de Tesouraria, com filtros e resultado em abas.",
+        "WhatsApp oficial (Meta): conectar o número, modelos de mensagem (com sugestão por IA), envio em massa, cronogramas e custo estimado em reais.",
+        "Comunicação reúne Gestão, WhatsApp Geral e Meta Oficial num lugar só.",
+        "Mensagens recebidas no número oficial entram na Caixa de Entrada e são respondidas pelo agente.",
+        "App da igreja: a secretaria aprova ou recusa as contas novas, e o membro pode entrar com o código enviado no WhatsApp.",
+        "Mobile → Painel em abas, com gráficos de uso do app e a lista das pessoas ao clicar em cada número.",
+        "Telas do Mobile (Dízimos, Avisos, Cultos, Eventos, Loja e as outras) no padrão de Membros: busca com Filtros na gaveta lateral, e Imprimir e Novo no topo da tela.",
+        "Busca de CEP automática no cadastro de igreja, no cadastro rápido e na edição de membro.",
+        "O chat interno do sistema foi retirado."
+      ]
+    },
+    {
       "data": "2026-11-12",
       "titulo": "Atendimento por voz e relatórios do WhatsApp",
       "itens": [
