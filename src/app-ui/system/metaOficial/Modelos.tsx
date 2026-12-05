@@ -1,11 +1,17 @@
 /**
- * Meta Oficial → Modelos. Lista (tabela no computador, cartões no celular), busca, filtro por situação,
- * atualizar (sincroniza com a Meta), criar, duplicar e excluir com confirmação na própria linha.
- * Kit de modelos iniciais: cada um abre no editor para a igreja revisar antes de enviar à Meta.
+ * Meta Oficial → Modelos, no padrão das listagens (Membros): busca e situação na linha de filtros,
+ * tabela com filtro/ordem por coluna e engrenagem, 25 linhas por página (25/50/100/200),
+ * seleção múltipla (imprimir e excluir), Imprimir pelo PrintModal. Atualizar sincroniza com a Meta;
+ * criar, duplicar e excluir como antes. "Modelos prontos" abre a tabela do kit inicial.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Copy, FileText, Loader2, Plus, RefreshCw, Search, Smartphone, Sparkles, Trash2, X } from 'lucide-react';
-import { MODELOS_INICIAIS } from '../../../lib/meta/modelosIniciais';
+import { ChevronDown, Copy, FileText, Loader2, Plus, Printer, RefreshCw, Search, Smartphone, Sparkles, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
+import { ConfirmDialog } from '../../../components/app-ui/shared/ConfirmDialog';
+import { CabecalhoFiltro, EngrenagemColunas, AvisoFiltrosColuna, useTabelaColunas, type ColunaTabela } from '../../../components/app-ui/shared/FiltroColunas';
+import { PrintModal } from '../../../components/app-ui/shared/PrintModal';
+import { printReport, type PrintOrientation } from '../../../lib/printReport';
+import ModelosProntos from './ModelosProntos';
 import { apiBase } from '../../../lib/apiBase';
 import { cabecalhos, lerErro } from '../../../lib/meta/clienteHttp';
 import { ROTULO_STATUS, type RascunhoModelo, type VariavelModelo } from '../../../lib/meta/modelos';
@@ -82,6 +88,11 @@ const botaoSec = 'inline-flex h-8 items-center justify-center gap-2 whitespace-n
 const botaoSecG = 'inline-flex min-h-[52px] items-center justify-center gap-2 whitespace-nowrap rounded-2xl border-[1.5px] border-slate-200 bg-white px-3.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:pointer-events-none disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700';
 const campoBusca = 'min-h-[52px] w-full rounded-2xl border-[1.5px] border-slate-200 bg-white text-[15px] text-slate-900 outline-none placeholder:text-slate-400 focus:border-slate-900 focus:shadow-[0_0_0_4px_rgba(15,23,42,.08)] dark:border-slate-600 dark:bg-slate-800 dark:text-white dark:focus:border-slate-300';
 
+const TAMANHOS = [25, 50, 100, 200];
+const thCls = 'px-4 py-3 text-left text-xs font-bold uppercase tracking-[.04em] whitespace-nowrap';
+const botaoPaginaCls =
+  'h-[34px] rounded-[10px] border border-slate-200 bg-white px-3 text-[13px] font-semibold text-slate-700 hover:border-slate-900 disabled:pointer-events-none disabled:text-slate-400 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200';
+
 export default function Modelos({ irPara }: { irPara: (aba: string) => void }) {
   const [estado, setEstado] = useState<'carregando' | 'erro' | 'sem-permissao' | 'ok'>('carregando');
   const [erro, setErro] = useState('');
@@ -91,10 +102,14 @@ export default function Modelos({ irPara }: { irPara: (aba: string) => void }) {
   const [situacao, setSituacao] = useState('');
   const [atualizando, setAtualizando] = useState(false);
   const [editor, setEditor] = useState<{ inicial: RascunhoModelo | null; titulo?: string } | null>(null);
-  const [confirmando, setConfirmando] = useState<string | null>(null);
-  const [excluindo, setExcluindo] = useState(false);
   const [aviso, setAviso] = useState('');
   const [kitAberto, setKitAberto] = useState(false);
+  const [sel, setSel] = useState<string[]>([]);
+  const [excluirIds, setExcluirIds] = useState<string[] | null>(null);
+  const [excluindo, setExcluindo] = useState(false);
+  const [pagina, setPagina] = useState(1);
+  const [tamanho, setTamanho] = useState(25);
+  const [impressaoAberta, setImpressaoAberta] = useState(false);
 
   const [recarga, setRecarga] = useState(0);
   const carregar = useCallback(() => setRecarga((n) => n + 1), []);
@@ -164,27 +179,67 @@ export default function Modelos({ irPara }: { irPara: (aba: string) => void }) {
     }
   };
 
-  const excluir = async (id: string) => {
+  const excluir = async () => {
+    if (!excluirIds?.length) return;
     setExcluindo(true);
     setAviso('');
-    try {
-      const r = await fetch(`${BASE}/${encodeURIComponent(id)}`, { method: 'DELETE', headers: cabecalhos() });
-      if (!r.ok) setAviso(await lerErro(r));
-      else {
-        setConfirmando(null);
-        carregar();
+    let ok = 0;
+    for (const id of excluirIds) {
+      try {
+        const r = await fetch(`${BASE}/${encodeURIComponent(id)}`, { method: 'DELETE', headers: cabecalhos() });
+        if (r.ok) ok++;
+        else toast.error(await lerErro(r));
+      } catch {
+        toast.error('Não foi possível falar com o servidor.');
       }
-    } catch {
-      setAviso('Não foi possível falar com o servidor.');
-    } finally {
-      setExcluindo(false);
     }
+    setExcluindo(false);
+    setExcluirIds(null);
+    setSel((s) => s.filter((id) => !excluirIds.includes(id)));
+    if (ok) toast.success(ok === 1 ? 'Modelo excluído.' : `${ok} modelos excluídos.`);
+    carregar();
   };
 
   const filtrados = useMemo(() => {
     const q = busca.trim().toLowerCase();
     return modelos.filter((m) => (!q || m.nome.toLowerCase().includes(q)) && (!situacao || m.status === situacao));
   }, [modelos, busca, situacao]);
+
+  const colunas = useMemo<ColunaTabela<Modelo>[]>(() => [
+    { id: 'nome', rotulo: 'Nome', fixa: true, campos: [{ id: 'nome', rotulo: 'Nome', valor: (m) => m.nome, listarValores: false }] },
+    { id: 'categoria', rotulo: 'Categoria', campos: [{ id: 'categoria', rotulo: 'Categoria', valor: (m) => ROTULO_CATEGORIA[m.categoria] ?? m.categoria }] },
+    { id: 'status', rotulo: 'Situação', campos: [{ id: 'status', rotulo: 'Situação', valor: (m) => ROTULO_STATUS[m.status] ?? m.status }] },
+    { id: 'atualizadoEm', rotulo: 'Atualizado em', campos: [{ id: 'atualizadoEm', rotulo: 'Atualizado em', tipo: 'data', valor: (m) => m.atualizadoEm, formatar: (v) => dataCurta(String(v ?? '')) }] },
+  ], []);
+  const tabela = useTabelaColunas<Modelo>({ chave: 'meta-modelos', colunas, linhas: filtrados });
+  const linhas = tabela.linhas;
+  const paginas = Math.max(1, Math.ceil(linhas.length / tamanho));
+  const paginaAtual = Math.min(pagina, paginas);
+  const daPagina = linhas.slice((paginaAtual - 1) * tamanho, paginaAtual * tamanho);
+  const todasMarcadas = daPagina.length > 0 && daPagina.every((m) => sel.includes(m.id));
+
+  const imprimir = (orientacao: PrintOrientation, ordem: string, colsEscolhidas: string[], grupo?: boolean | string) => {
+    setImpressaoAberta(false);
+    let lista = sel.length ? linhas.filter((m) => sel.includes(m.id)) : linhas;
+    const textos = (m: Modelo): Record<string, string> => ({
+      nome: m.nome,
+      categoria: ROTULO_CATEGORIA[m.categoria] ?? m.categoria,
+      status: ROTULO_STATUS[m.status] ?? m.status,
+      atualizadoEm: dataCurta(m.atualizadoEm),
+    });
+    if (ordem) lista = [...lista].sort((a, b) => textos(a)[ordem].localeCompare(textos(b)[ordem], 'pt-BR', { numeric: true, sensitivity: 'base' }));
+    if (!lista.length) { toast.error('Nada para imprimir com estes filtros.'); return; }
+    const grupoCol = typeof grupo === 'string' && grupo ? colunas.find((c) => c.id === grupo) : undefined;
+    printReport({
+      title: 'Modelos de mensagem — WhatsApp Oficial',
+      subtitle: `${lista.length} ${lista.length === 1 ? 'modelo' : 'modelos'}`,
+      orientation: orientacao,
+      columns: colunas.filter((c) => colsEscolhidas.includes(c.id)).map((c) => ({ key: c.id, label: c.rotulo })),
+      rows: lista.map(textos),
+      groupByKey: grupoCol?.id,
+      groupByLabel: grupoCol?.rotulo,
+    });
+  };
 
   if (estado === 'carregando') {
     return (
@@ -217,23 +272,6 @@ export default function Modelos({ irPara }: { irPara: (aba: string) => void }) {
     );
   }
 
-  const confirmacao = (m: Modelo) => (
-    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 px-3 py-2 text-xs text-red-700 dark:text-red-300">
-      <span className="font-semibold">Excluir &quot;{m.nome}&quot; também na Meta?</span>
-      <button type="button" disabled={excluindo} onClick={() => setConfirmando(null)} className={botaoSec}>Cancelar</button>
-      <Permissao chave="whatsapp_oficial.modelos.excluir" rotulo="Excluir modelo de mensagem" herda="whatsapp_oficial.modelos.view">
-      <button
-        type="button"
-        disabled={excluindo}
-        onClick={() => void excluir(m.id)}
-        className="inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] bg-red-600 px-3 text-xs font-semibold text-white hover:bg-red-700 disabled:pointer-events-none disabled:opacity-50"
-      >
-        {excluindo ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />} Excluir
-      </button>
-      </Permissao>
-    </div>
-  );
-
   const acoes = (m: Modelo) => (
     <div className="flex flex-wrap justify-end gap-2">
       <Permissao chave="whatsapp_oficial.modelos.criar" rotulo="Criar modelo de mensagem" herda="whatsapp_oficial.modelos.view">
@@ -242,22 +280,25 @@ export default function Modelos({ irPara }: { irPara: (aba: string) => void }) {
         </button>
       </Permissao>
       <Permissao chave="whatsapp_oficial.modelos.excluir" rotulo="Excluir modelo de mensagem" herda="whatsapp_oficial.modelos.view">
-        <button type="button" className={`${botaoSec} !border-red-200 !text-red-600 hover:!bg-red-50 dark:!border-red-900 dark:!text-red-400 dark:hover:!bg-red-950/40`} onClick={() => setConfirmando(m.id)}>
+        <button type="button" className={`${botaoSec} !border-red-200 !text-red-600 hover:!bg-red-50 dark:!border-red-900 dark:!text-red-400 dark:hover:!bg-red-950/40`} onClick={() => setExcluirIds([m.id])}>
           <Trash2 className="size-3.5" /> Excluir
         </button>
       </Permissao>
     </div>
   );
 
+  const visiveis = colunas.filter((c) => c.fixa || tabela.visivel(c.id));
+
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-stretch gap-2 md:gap-3">
         <div className="relative min-w-0 flex-[1_1_300px]">
-          <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-500" strokeWidth={2} />
+          <Search className="pointer-events-none absolute left-4 top-1/2 h-[19px] w-[19px] -translate-y-1/2 text-slate-400" />
           <input
+            type="search"
             aria-label="Buscar modelo por nome"
             value={busca}
-            onChange={(e) => setBusca(e.target.value)}
+            onChange={(e) => { setBusca(e.target.value); setPagina(1); }}
             placeholder="Buscar por nome"
             className={`${campoBusca} pl-12 pr-3.5`}
           />
@@ -265,7 +306,7 @@ export default function Modelos({ irPara }: { irPara: (aba: string) => void }) {
         <select
           aria-label="Filtrar por situação"
           value={situacao}
-          onChange={(e) => setSituacao(e.target.value)}
+          onChange={(e) => { setSituacao(e.target.value); setPagina(1); }}
           className={`${campoBusca} !w-auto px-3.5`}
         >
           <option value="">Todas as situações</option>
@@ -274,6 +315,16 @@ export default function Modelos({ irPara }: { irPara: (aba: string) => void }) {
         <button type="button" className={botaoSecG} onClick={() => void atualizar()} disabled={atualizando}>
           <RefreshCw className={`h-[19px] w-[19px] ${atualizando ? 'animate-spin' : ''}`} /> {atualizando ? 'Atualizando…' : 'Atualizar'}
         </button>
+        <Permissao chave="whatsapp_oficial.modelos.imprimir" rotulo="Imprimir modelos" herda="whatsapp_oficial.modelos.view">
+          <button type="button" className={botaoSecG} onClick={() => setImpressaoAberta(true)} disabled={!linhas.length}>
+            <Printer className="h-[19px] w-[19px]" /> Imprimir
+          </button>
+        </Permissao>
+        <Permissao chave="whatsapp_oficial.modelos.kit_inicial" rotulo="Modelos prontos (kit inicial)" herda="whatsapp_oficial.modelos.criar">
+          <button type="button" className={botaoSecG} onClick={() => setKitAberto((v) => !v)} aria-expanded={kitAberto}>
+            <Sparkles className="h-[19px] w-[19px]" /> Modelos prontos
+          </button>
+        </Permissao>
         <Permissao chave="whatsapp_oficial.modelos.criar" rotulo="Criar modelo de mensagem" herda="whatsapp_oficial.modelos.view">
           <button
             type="button"
@@ -283,104 +334,125 @@ export default function Modelos({ irPara }: { irPara: (aba: string) => void }) {
             <Plus className="h-[19px] w-[19px]" strokeWidth={2.2} /> Novo modelo
           </button>
         </Permissao>
-        <Permissao chave="whatsapp_oficial.modelos.kit_inicial" rotulo="Modelos prontos (kit inicial)" herda="whatsapp_oficial.modelos.criar">
-          <button type="button" className={botaoSecG} onClick={() => setKitAberto((v) => !v)} aria-expanded={kitAberto}>
-            <Sparkles className="h-[19px] w-[19px]" /> Modelos prontos
-          </button>
-        </Permissao>
       </div>
-
-      {kitAberto && (
-        <section aria-label="Modelos prontos" className="rounded-[18px] border border-[#e8ecf1] bg-white p-4 md:rounded-[22px] md:p-5 dark:border-slate-700 dark:bg-slate-800">
-          <div className="mb-3 flex items-start justify-between gap-3">
-            <div>
-              <h3 className="text-[15px] font-bold">Modelos prontos para começar</h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Abra um, revise o texto e envie para a Meta aprovar. A aprovação não tem custo; o envio às pessoas é cobrado pela Meta conforme a categoria.
-              </p>
-            </div>
-            <button type="button" aria-label="Fechar modelos prontos" className={botaoSec} onClick={() => setKitAberto(false)}><X className="size-4" /></button>
-          </div>
-          <ul className="grid gap-2 md:grid-cols-2">
-            {MODELOS_INICIAIS.map((k) => {
-              const existe = modelos.some((m) => m.nome === k.rascunho.nome);
-              return (
-                <li key={k.rascunho.nome} className="flex flex-col gap-2 rounded-2xl border border-slate-200 p-3 dark:border-slate-600">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-semibold">{k.titulo}</span>
-                    <span className="text-[11px] text-slate-500">{ROTULO_CATEGORIA[k.rascunho.categoria]}</span>
-                  </div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">{k.descricao}</p>
-                  <p className="line-clamp-3 rounded-xl bg-slate-50 p-2 text-xs text-slate-700 dark:bg-slate-900/50 dark:text-slate-300">{k.rascunho.corpo}</p>
-                  {existe ? (
-                    <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">Já está na lista de modelos</span>
-                  ) : (
-                    <button type="button" className={`${botaoSec} self-start`} disabled={!conectado} onClick={() => setEditor({ inicial: k.rascunho, titulo: `Revisar modelo pronto: ${k.titulo}` })}>
-                      Revisar e enviar para aprovação
-                    </button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
 
       {aviso && <p role="alert" className="rounded-2xl border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 px-3 py-2 text-sm text-red-700 dark:text-red-300">{aviso}</p>}
 
-      {filtrados.length === 0 ? (
-        <div className="flex flex-col items-center gap-1.5 rounded-[18px] border border-[#e8ecf1] bg-white px-6 py-14 text-center md:rounded-[22px] dark:border-slate-700 dark:bg-slate-800">
-          <span className="mb-2 grid size-12 place-items-center rounded-2xl bg-[#f1f5f9] text-slate-500 dark:bg-slate-700 dark:text-slate-300"><FileText className="size-6" strokeWidth={1.8} /></span>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            {modelos.length === 0 ? 'Nenhum modelo ainda. Crie o primeiro ou use Atualizar para trazer os da Meta.' : 'Nenhum modelo com esse filtro.'}
-          </p>
+      {kitAberto && (
+        <ModelosProntos
+          base={BASE}
+          nomesExistentes={modelos.map((m) => m.nome)}
+          conectado={conectado}
+          onRevisar={(r, titulo) => setEditor({ inicial: r, titulo })}
+          onEnviados={carregar}
+          onFechar={() => setKitAberto(false)}
+        />
+      )}
+
+      {sel.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#e8ecf1] bg-white px-4 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800">
+          <span className="font-bold">{sel.length} {sel.length === 1 ? 'selecionado' : 'selecionados'}</span>
+          <div className="flex-1" />
+          <Permissao chave="whatsapp_oficial.modelos.excluir" rotulo="Excluir modelo de mensagem" herda="whatsapp_oficial.modelos.view">
+            <button type="button" onClick={() => setExcluirIds(sel)} className="flex h-10 items-center gap-2 rounded-[10px] bg-red-600 px-3.5 text-sm font-semibold text-white hover:bg-red-700">
+              <Trash2 className="size-4" /> Excluir selecionados
+            </button>
+          </Permissao>
+          <button type="button" onClick={() => setSel([])} className="h-10 px-2 text-sm font-semibold text-slate-500 hover:underline">Limpar seleção</button>
         </div>
-      ) : (
-        <>
-          <div className="hidden md:block overflow-x-auto rounded-[22px] border border-[#e8ecf1] bg-white dark:border-slate-700 dark:bg-slate-800">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-[#eef2f6] bg-slate-50 text-left text-xs font-bold uppercase tracking-[.04em] text-slate-500 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-400">
-                  <th className="px-5 py-3">Nome</th>
-                  <th className="px-5 py-3">Categoria</th>
-                  <th className="px-5 py-3">Situação</th>
-                  <th className="px-5 py-3">Atualizado em</th>
-                  <th className="px-5 py-3"><span className="sr-only">Ações</span></th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtrados.map((m) => (
-                  <tr key={m.id} className="border-t border-[#f1f5f9] align-top transition-colors first:border-t-0 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-700/40">
-                    <td className="px-5 py-3.5 font-mono text-[13px] font-bold text-slate-900 dark:text-slate-100 break-all">{m.nome}</td>
-                    <td className="px-5 py-3.5 text-[13px] text-slate-700 dark:text-slate-300">{ROTULO_CATEGORIA[m.categoria] ?? m.categoria}</td>
-                    <td className="px-5 py-3.5">
+      )}
+
+      <AvisoFiltrosColuna tabela={tabela} total={filtrados.length} filtradas={linhas.length} />
+
+      <section className="overflow-hidden rounded-[18px] border border-[#e8ecf1] bg-white md:rounded-[22px] dark:border-slate-700 dark:bg-slate-800">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="border-b border-[#eef2f6] bg-slate-50 text-slate-500 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-400">
+              <tr>
+                <th className="w-10 px-4 py-3">
+                  <input type="checkbox" className="h-4 w-4 accent-slate-900" title="Selecionar a página" checked={todasMarcadas} disabled={!daPagina.length}
+                    onChange={(e) => setSel((s) => (e.target.checked ? [...new Set([...s, ...daPagina.map((m) => m.id)])] : s.filter((id) => !daPagina.some((m) => m.id === id))))} />
+                </th>
+                {visiveis.map((c) => <th key={c.id} className={thCls}><CabecalhoFiltro tabela={tabela} colunaId={c.id} /></th>)}
+                <th className="px-4 py-3 text-right"><EngrenagemColunas tabela={tabela} /></th>
+              </tr>
+            </thead>
+            <tbody>
+              {daPagina.length === 0 ? (
+                <tr><td colSpan={visiveis.length + 2} className="px-6 py-14 text-center">
+                  <span className="mx-auto mb-2 grid size-12 place-items-center rounded-2xl bg-[#f1f5f9] text-slate-500 dark:bg-slate-700 dark:text-slate-300"><FileText className="size-6" strokeWidth={1.8} /></span>
+                  <span className="text-sm text-slate-500 dark:text-slate-400">
+                    {modelos.length === 0 ? 'Nenhum modelo ainda. Crie um, use Modelos prontos ou Atualizar para trazer os da Meta.' : 'Nenhum modelo com esse filtro.'}
+                  </span>
+                </td></tr>
+              ) : daPagina.map((m) => (
+                <tr key={m.id} className="border-t border-[#f1f5f9] align-top transition-colors first:border-t-0 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-700/40">
+                  <td className="w-10 px-4 py-3.5">
+                    <input type="checkbox" className="h-4 w-4 accent-slate-900" checked={sel.includes(m.id)}
+                      onChange={(e) => setSel((s) => (e.target.checked ? [...s, m.id] : s.filter((x) => x !== m.id)))} />
+                  </td>
+                  <td className="px-4 py-3.5 font-mono text-[13px] font-bold text-slate-900 dark:text-slate-100 break-all">{m.nome}</td>
+                  {tabela.visivel('categoria') && <td className="px-4 py-3.5 text-[13px] text-slate-700 dark:text-slate-300">{ROTULO_CATEGORIA[m.categoria] ?? m.categoria}</td>}
+                  {tabela.visivel('status') && (
+                    <td className="px-4 py-3.5">
                       <Selo m={m} />
                       {m.status === 'REJECTED' && m.motivoRecusa && <p className="mt-1 text-xs text-slate-500">{m.motivoRecusa}</p>}
                     </td>
-                    <td className="px-5 py-3.5 text-[13px] text-slate-500 dark:text-slate-400 whitespace-nowrap">{dataCurta(m.atualizadoEm)}</td>
-                    <td className="px-5 py-3.5">{confirmando === m.id ? confirmacao(m) : acoes(m)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                  )}
+                  {tabela.visivel('atualizadoEm') && <td className="px-4 py-3.5 text-[13px] text-slate-500 dark:text-slate-400 whitespace-nowrap">{dataCurta(m.atualizadoEm)}</td>}
+                  <td className="px-4 py-3.5">{acoes(m)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
 
-          <ul className="space-y-2 md:hidden">
-            {filtrados.map((m) => (
-              <li key={m.id} className="space-y-2 rounded-[18px] border border-[#e8ecf1] bg-white p-4 dark:border-slate-700 dark:bg-slate-800">
-                <p className="font-mono text-xs font-semibold text-slate-800 dark:text-slate-100 break-all">{m.nome}</p>
-                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                  <Selo m={m} />
-                  <span>{ROTULO_CATEGORIA[m.categoria] ?? m.categoria}</span>
-                  <span>{dataCurta(m.atualizadoEm)}</span>
-                </div>
-                {m.status === 'REJECTED' && m.motivoRecusa && <p className="text-xs text-slate-500">Motivo: {m.motivoRecusa}</p>}
-                {confirmando === m.id ? confirmacao(m) : acoes(m)}
-              </li>
-            ))}
-          </ul>
-        </>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#eef2f6] px-5 py-3.5 text-[13px] text-slate-500 dark:border-slate-700 dark:text-slate-400">
+          <span>
+            {linhas.length} {linhas.length === 1 ? 'modelo' : 'modelos'} · página {paginaAtual} de {paginas}
+            {daPagina.length > 0 ? ` · exibindo ${(paginaAtual - 1) * tamanho + 1} a ${(paginaAtual - 1) * tamanho + daPagina.length}` : ''}
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="flex items-center gap-2">
+              <span className="hidden sm:inline">Linhas por página</span>
+              <span className="relative">
+                <select value={tamanho} onChange={(e) => { setPagina(1); setTamanho(Number(e.target.value)); }} title="Linhas por página"
+                  className="h-[34px] appearance-none rounded-[10px] border border-slate-200 bg-white pl-3 pr-8 text-[13px] font-semibold text-slate-700 outline-none focus:border-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">
+                  {TAMANHOS.map((n) => <option key={n} value={n}>{n}</option>)}
+                </select>
+                <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+              </span>
+            </label>
+            <button type="button" disabled={paginaAtual <= 1} onClick={() => setPagina(paginaAtual - 1)} className={botaoPaginaCls}>Anterior</button>
+            <span className="flex h-[34px] min-w-[34px] items-center justify-center rounded-[10px] bg-slate-900 px-2.5 text-[13px] font-bold text-white dark:bg-white dark:text-slate-900">{paginaAtual}</span>
+            <span className="text-[13px]">de {paginas}</span>
+            <button type="button" disabled={paginaAtual >= paginas} onClick={() => setPagina(paginaAtual + 1)} className={botaoPaginaCls}>Próxima</button>
+          </div>
+        </div>
+      </section>
+
+      {impressaoAberta && (
+        <PrintModal
+          open
+          onClose={() => setImpressaoAberta(false)}
+          onPrint={imprimir}
+          sortOptions={[{ value: '', label: 'Como está na tela' }, ...colunas.map((c) => ({ value: c.id, label: c.rotulo }))]}
+          columnOptions={colunas.map((c) => ({ value: c.id, label: c.rotulo, defaultChecked: c.fixa || tabela.visivel(c.id) }))}
+          groupOptions={[{ value: 'categoria', label: 'Categoria' }, { value: 'status', label: 'Situação' }]}
+          defaultOrientation="portrait"
+        />
       )}
+
+      <ConfirmDialog
+        open={!!excluirIds}
+        variant="danger"
+        loading={excluindo}
+        title={excluirIds && excluirIds.length > 1 ? `Excluir ${excluirIds.length} modelos?` : 'Excluir modelo?'}
+        message="O modelo é excluído também na Meta. Não dá para desfazer; envios que usam o modelo deixam de funcionar."
+        confirmLabel="Excluir"
+        onConfirm={() => void excluir()}
+        onCancel={() => setExcluirIds(null)}
+      />
 
       {editor && (
         <EditorModelo
