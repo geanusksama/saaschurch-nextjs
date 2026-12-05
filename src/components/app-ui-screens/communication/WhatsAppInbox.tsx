@@ -20,6 +20,7 @@ import type { WhatsAppConversation, WhatsAppMessage } from '@/types/whatsapp'
 import { Permissao, usePode } from '../../../lib/permissoes/Permissao';
 import { definirPermissao } from '../../../lib/permissoes/definir';
 import RelatoriosAtendimento from './RelatoriosAtendimento';
+import { origemDaConversa, type OrigemConversa } from '@/lib/whatsapp/origemConversa';
 
 const PERM_PASSAR_AGENTE = definirPermissao({ chave: 'whatsapp_inbox.whats_app_inbox.passar_para_agente', rotulo: 'Passar conversa para agente de IA — Whats App Inbox', herda: 'whatsapp_inbox.view' })
 
@@ -287,8 +288,15 @@ function MessageBubble({ msg, onDelete, onReply, onForward, onReact }: {
 
 type ConvAction = 'favorite' | 'label' | 'archive' | 'markUnread' | 'delete'
 
-function ConversationItem({ conv, active, onClick, onAction, selectionMode, checked, onToggleSelect }: {
-  conv: WhatsAppConversation; active: boolean
+// Faixa e etiqueta de cada conversa na lista: verde = Z-API, azul = número oficial (Meta).
+const ORIGEM_VISUAL: Record<OrigemConversa, { faixa: string; etiqueta: string | null; classe: string }> = {
+  zapi:         { faixa: 'border-l-[3px] border-l-emerald-500', etiqueta: 'Z-API',   classe: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300' },
+  oficial:      { faixa: 'border-l-[3px] border-l-sky-500',     etiqueta: 'Oficial', classe: 'bg-sky-50 text-sky-700 dark:bg-sky-900/30 dark:text-sky-300' },
+  desconhecida: { faixa: '',                                     etiqueta: null,      classe: '' },
+}
+
+function ConversationItem({ conv, origem, active, onClick, onAction, selectionMode, checked, onToggleSelect }: {
+  conv: WhatsAppConversation; origem: OrigemConversa; active: boolean
   onClick: () => void
   onAction: (action: ConvAction, id: string) => void
   selectionMode: boolean
@@ -318,7 +326,7 @@ function ConversationItem({ conv, active, onClick, onAction, selectionMode, chec
   ]
 
   return (
-    <div className={`group relative border-b border-slate-100 dark:border-slate-700 ${active && !selectionMode ? 'border-l-4 border-l-blue-500 bg-blue-50 dark:bg-slate-700' : checked ? 'bg-red-50 dark:bg-red-900/15' : 'hover:bg-slate-50 dark:hover:bg-slate-700/50'}`}>
+    <div className={`group relative border-b border-slate-100 dark:border-slate-700 ${active && !selectionMode ? 'border-l-4 border-l-blue-500 bg-blue-50 dark:bg-slate-700' : `${ORIGEM_VISUAL[origem].faixa} ${checked ? 'bg-red-50 dark:bg-red-900/15' : 'hover:bg-slate-50 dark:hover:bg-slate-700/50'}`}`}>
       {/* No modo selecao o clique marca a conversa em vez de abri-la */}
       <button onClick={() => (selectionMode ? onToggleSelect(conv.id) : onClick())}
         className="w-full px-3 py-3 flex items-center gap-3 text-left">
@@ -337,7 +345,12 @@ function ConversationItem({ conv, active, onClick, onAction, selectionMode, chec
               {conv.ai_enabled && conv.ai_agent_id && <span title="Atendida por agente de IA"><Bot className="w-3.5 h-3.5 text-purple-500 flex-shrink-0" /></span>}
               <span className="truncate">{name}</span>
             </p>
-            <span className="text-[11px] text-slate-400 flex-shrink-0 ml-1">{formatTime(conv.last_message_at)}</span>
+            <span className="flex-shrink-0 ml-1 flex items-center gap-1">
+              {ORIGEM_VISUAL[origem].etiqueta && (
+                <span className={`text-[10px] font-semibold px-1.5 py-px rounded ${ORIGEM_VISUAL[origem].classe}`}>{ORIGEM_VISUAL[origem].etiqueta}</span>
+              )}
+              <span className="text-[11px] text-slate-400">{formatTime(conv.last_message_at)}</span>
+            </span>
           </div>
           <div className="flex items-center justify-between gap-1">
             <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{conv.last_message ?? '...'}</p>
@@ -454,6 +467,8 @@ export default function WhatsAppInbox() {
   const [sending, setSending]             = useState(false)
   const [search, setSearch]               = useState('')
   const [statusFilter, setStatusFilter]   = useState<StatusFilter>('open')
+  // filtro por número: só aparece quando o campo tem número oficial conectado
+  const [filtroNumero, setFiltroNumero]   = useState<'todos' | 'zapi' | 'oficial'>('todos')
   const [showNewConv, setShowNewConv]     = useState(false)
   const [newPhone, setNewPhone]           = useState('')
   const [newName, setNewName]             = useState('')
@@ -680,7 +695,13 @@ export default function WhatsAppInbox() {
     finally { setCreatingConv(false) }
   }
 
-  const filtered = conversations.filter(c => {
+  const temOficial = instances.some(i => i.provider === 'meta')
+  const origemDe = (c: WhatsAppConversation) => origemDaConversa(c, instances)
+  const doNumero = filtroNumero === 'todos' || !temOficial
+    ? conversations
+    : conversations.filter(c => origemDe(c) === filtroNumero)
+
+  const filtered = doNumero.filter(c => {
     if (c.status === 'archived' && statusFilter !== 'all') return false
     if (statusFilter === 'ia' && !(c.ai_enabled && c.ai_agent_id)) return false
     if (statusFilter === 'open'   && c.status !== 'open')   return false
@@ -691,10 +712,10 @@ export default function WhatsAppInbox() {
   })
 
   const counts   = {
-    open:   conversations.filter(c => c.status === 'open').length,
-    closed: conversations.filter(c => c.status === 'closed').length,
-    all:    conversations.filter(c => c.status !== 'archived').length,
-    ia:     conversations.filter(c => (c.status as string) !== 'archived' && c.ai_enabled && c.ai_agent_id).length,
+    open:   doNumero.filter(c => c.status === 'open').length,
+    closed: doNumero.filter(c => c.status === 'closed').length,
+    all:    doNumero.filter(c => c.status !== 'archived').length,
+    ia:     doNumero.filter(c => (c.status as string) !== 'archived' && c.ai_enabled && c.ai_agent_id).length,
   }
   const unread   = conversations.filter(c => (c.unread_count ?? 0) > 0).length
   const isClosed = selectedConv?.status === 'closed'
@@ -923,6 +944,23 @@ export default function WhatsAppInbox() {
             </div>
           </div>
 
+          {temOficial && (
+            <Permissao chave="whatsapp_inbox.whats_app_inbox.filtro_numero" rotulo="Filtro por número (Z-API / Oficial) — Whats App Inbox" herda="whatsapp_inbox.view">
+              <div className="flex gap-1 px-3 pt-2" role="group" aria-label="Filtrar por número">
+                {([
+                  { key: 'todos', label: 'Todos', ativo: 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' },
+                  { key: 'zapi', label: 'Z-API', ativo: 'bg-emerald-600 text-white' },
+                  { key: 'oficial', label: 'Oficial Meta', ativo: 'bg-sky-600 text-white' },
+                ] as const).map(({ key, label, ativo }) => (
+                  <button key={key} type="button" aria-pressed={filtroNumero === key} onClick={() => setFiltroNumero(key)}
+                    className={`flex-1 h-7 rounded-lg text-[11px] font-semibold transition-colors ${filtroNumero === key ? ativo : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-slate-600'}`}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </Permissao>
+          )}
+
           <div className="flex border-b border-slate-100 dark:border-slate-700">
             {([
               { key: 'open', label: 'Abertas', count: counts.open },
@@ -951,7 +989,7 @@ export default function WhatsAppInbox() {
                 </Permissao>
               </div>
             ) : filtered.map(conv => (
-              <ConversationItem key={conv.id} conv={conv} active={conv.id === selectedConvId}
+              <ConversationItem key={conv.id} conv={conv} origem={temOficial ? origemDe(conv) : 'desconhecida'} active={conv.id === selectedConvId}
                 onClick={() => handleSelectConv(conv)} onAction={handleConvAction}
                 selectionMode={selectionMode} checked={selectedIds.has(conv.id)} onToggleSelect={toggleSelect} />
             ))}

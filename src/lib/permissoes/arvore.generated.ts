@@ -4788,6 +4788,12 @@ export const COMPONENTES_PERMISSAO: DefPermissao[] = [
     "arquivo": "src/components/app-ui-screens/communication/WhatsAppInbox.tsx"
   },
   {
+    "chave": "whatsapp_inbox.whats_app_inbox.filtro_numero",
+    "rotulo": "Filtro por número (Z-API / Oficial) — Whats App Inbox",
+    "herda": "whatsapp_inbox.view",
+    "arquivo": "src/components/app-ui-screens/communication/WhatsAppInbox.tsx"
+  },
+  {
     "chave": "whatsapp_inbox.whats_app_inbox.nova_conversa",
     "rotulo": "+ Nova conversa — Whats App Inbox",
     "herda": "whatsapp_inbox.view",
