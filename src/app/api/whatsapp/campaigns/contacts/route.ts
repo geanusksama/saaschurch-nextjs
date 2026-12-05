@@ -4,6 +4,8 @@ import { withAuth } from '@/lib/auth'
 import { isRestrictedToOwnChurch } from '@/lib/helpers'
 import { supabaseAdmin } from '@/lib/supabase-admin'
 import { getAccessibleInstanceIds } from '@/lib/whatsappSendService'
+import { Prisma } from '@prisma/client'
+import { diasDeAniversario, hojeEmSaoPaulo, periodoAniversarioValido } from '@/lib/aniversario'
 
 /**
  * GET /api/whatsapp/campaigns/contacts
@@ -15,6 +17,7 @@ import { getAccessibleInstanceIds } from '@/lib/whatsappSendService'
  *  - dateFrom, dateTo: data de cadastro (YYYY-MM-DD) — ambos opcionais, sem eles busca sem filtro de data
  *  - type: pipeline → attendance_type; members → status (ativo/visitante/...)
  *  - churchId, regionalId, titleId (título eclesiástico — só members)
+ *  - aniversario: hoje | semana | mes (só members) — só ATIVO, ignora dateFrom/dateTo
  *  - limit (default 200, max 1000)
  *
  * Só retorna contatos com telefone (sem telefone não há envio).
@@ -102,6 +105,11 @@ export async function GET(req: NextRequest) {
     const churchId = sp.get('churchId') ?? undefined
     const regionalId = sp.get('regionalId') ?? undefined
     const titleId = sp.get('titleId') ?? undefined
+    const aniversarioParam = sp.get('aniversario')
+    if (aniversarioParam && !periodoAniversarioValido(aniversarioParam)) {
+      return NextResponse.json({ error: 'Período de aniversário inválido.' }, { status: 400 })
+    }
+    const aniversario = source === 'members' && periodoAniversarioValido(aniversarioParam) ? aniversarioParam : null
     const limit = Math.min(Math.max(1, Number(sp.get('limit')) || 200), 1000)
 
     // ── escopo de igreja/campo (mesma regra do módulo de membros) ────────────
@@ -150,8 +158,19 @@ export async function GET(req: NextRequest) {
       }
 
       if (type) filters.push({ membershipStatus: { contains: type, mode: 'insensitive' } })
-      if (dateFrom) filters.push({ createdAt: { gte: new Date(`${dateFrom}T00:00:00`) } })
-      if (dateTo) filters.push({ createdAt: { lte: new Date(`${dateTo}T23:59:59`) } })
+      if (aniversario) {
+        // dia/mês de nascimento (MMDD) dentro do período; só membros ATIVO
+        const codigos = diasDeAniversario(aniversario, hojeEmSaoPaulo()).map((d) => d.mes * 100 + d.dia)
+        const linhas = await prisma.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+          SELECT id FROM members
+          WHERE deleted_at IS NULL AND birth_date IS NOT NULL
+            AND (EXTRACT(MONTH FROM birth_date)::int * 100 + EXTRACT(DAY FROM birth_date)::int) = ANY(${codigos}::int[])`)
+        filters.push({ id: { in: linhas.map((l) => l.id) } })
+        filters.push({ membershipStatus: 'ATIVO' })
+      } else {
+        if (dateFrom) filters.push({ createdAt: { gte: new Date(`${dateFrom}T00:00:00`) } })
+        if (dateTo) filters.push({ createdAt: { lte: new Date(`${dateTo}T23:59:59`) } })
+      }
 
       // Título eclesiástico — casa por FK (ecclesiasticalTitleId) OU pelo campo
       // texto (muitos membros só têm o texto, sem a FK preenchida)

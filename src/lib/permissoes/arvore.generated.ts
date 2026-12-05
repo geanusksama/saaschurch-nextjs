@@ -2286,6 +2286,12 @@ export const COMPONENTES_PERMISSAO: DefPermissao[] = [
     "arquivo": "src/app-ui/pastoral/PastoralMassSend.tsx"
   },
   {
+    "chave": "pastoral_visits.pastoral_mass_send.filtro_aniversariantes",
+    "rotulo": "Filtro de aniversariantes — Pastoral Mass Send",
+    "herda": "pastoral_visits.view",
+    "arquivo": "src/app-ui/pastoral/PastoralMassSend.tsx"
+  },
+  {
     "chave": "pastoral_visits.pastoral_mass_send.importar_csv",
     "rotulo": "Importar CSV — Pastoral Mass Send",
     "herda": "pastoral_visits.view",

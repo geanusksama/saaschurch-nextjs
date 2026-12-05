@@ -251,6 +251,8 @@ export default function PastoralMassSend() {
   const [regionalId, setRegionalId] = useState('');
   const [churchId, setChurchId] = useState('');
   const [titleId, setTitleId] = useState('');
+  // aniversariantes (só Membros): hoje / semana / mês — o servidor ignora o período de cadastro
+  const [aniversario, setAniversario] = useState<'' | 'hoje' | 'semana' | 'mes'>('');
 
   // listas importadas (CSV/Excel): quais lotes entram na campanha.
   // Vazio = todos os lotes visíveis — mesma leitura da aba Importações.
@@ -369,6 +371,7 @@ export default function PastoralMassSend() {
       if (regionalId) params.set('regionalId', regionalId);
       if (churchId) params.set('churchId', churchId);
       if (source === 'members' && titleId) params.set('titleId', titleId);
+      if (source === 'members' && aniversario) params.set('aniversario', aniversario);
       // sem lote marcado o servidor considera todos os lotes visíveis
       if (source === 'imports' && selectedBatches.size) {
         params.set('batchIds', Array.from(selectedBatches).join(','));
@@ -384,7 +387,7 @@ export default function PastoralMassSend() {
     } finally {
       setLoadingContacts(false);
     }
-  }, [source, q, typeFilter, dateFrom, dateTo, regionalId, churchId, titleId, selectedBatches]);
+  }, [source, q, typeFilter, dateFrom, dateTo, regionalId, churchId, titleId, aniversario, selectedBatches]);
 
   // ── lotes importados, para o filtro de lista ────────────────────────────────
   const loadBatches = useCallback(async () => {
@@ -429,7 +432,7 @@ export default function PastoralMassSend() {
   useEffect(() => {
     if (searched) searchContacts();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dateFrom, dateTo, source, selectedBatches, typeFilter, regionalId, churchId, titleId]);
+  }, [dateFrom, dateTo, source, selectedBatches, typeFilter, regionalId, churchId, titleId, aniversario]);
 
   const toggleContact = (key: string) => {
     setSelected(prev => {
@@ -726,8 +729,15 @@ export default function PastoralMassSend() {
     <div className="flex flex-col gap-3 h-full">
       {/* ── Área de pesquisa ── */}
       <div className="bg-white rounded-xl border border-slate-200 p-3 flex flex-wrap items-end gap-2">
-        <DateRangeFilter dateFrom={dateFrom} dateTo={dateTo}
-          onChange={(from, to) => setDateRange({ from, to })} />
+        {source === 'members' && aniversario ? (
+          <div className="flex flex-col gap-1">
+            <label className="text-xs font-medium text-slate-500">Período</label>
+            <span className="h-9 px-3 rounded-lg border border-dashed border-slate-200 text-xs text-slate-500 inline-flex items-center">Pelo aniversário (só ATIVO)</span>
+          </div>
+        ) : (
+          <DateRangeFilter dateFrom={dateFrom} dateTo={dateTo}
+            onChange={(from, to) => setDateRange({ from, to })} />
+        )}
         <div className="flex flex-col gap-1">
           <label className="text-xs font-medium text-slate-500">Fonte</label>
           <select value={source}
@@ -847,6 +857,20 @@ export default function PastoralMassSend() {
               {titles.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
             </select>
           </div>
+        )}
+        {source === 'members' && (
+          <Permissao chave="pastoral_visits.pastoral_mass_send.filtro_aniversariantes" rotulo="Filtro de aniversariantes — Pastoral Mass Send" herda="pastoral_visits.view">
+            <div className="flex flex-col gap-1">
+              <label className="text-xs font-medium text-slate-500">Aniversariantes</label>
+              <select value={aniversario} onChange={e => setAniversario(e.target.value as '' | 'hoje' | 'semana' | 'mes')}
+                className="h-9 px-2 rounded-lg border border-slate-200 text-sm bg-white min-w-[140px]">
+                <option value="">Todos</option>
+                <option value="hoje">Hoje</option>
+                <option value="semana">Próximos 7 dias</option>
+                <option value="mes">Este mês</option>
+              </select>
+            </div>
+          </Permissao>
         )}
         <div className="flex flex-col gap-1 flex-1 min-w-[180px]">
           <label className="text-xs font-medium text-slate-500">Nome, ROL ou telefone</label>
