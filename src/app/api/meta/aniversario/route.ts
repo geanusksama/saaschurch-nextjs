@@ -8,17 +8,29 @@ import * as modelosRepo from '@/lib/meta/modelosRepo'
 import * as conexoes from '@/lib/meta/conexaoRepo'
 import { diasDeAniversario, hojeEmSaoPaulo } from '@/lib/aniversario'
 import { normalizarTelefoneBR } from '@/lib/meta/envio'
-import type { ConfigAniversario } from '@/lib/meta/aniversarioAutomatico'
+import { fecharAutomaticos, inicioDoDiaSaoPaulo, type ConfigAniversario } from '@/lib/meta/aniversarioAutomatico'
+import { montarDependenciasEnvio } from '@/lib/meta/depsEnvio'
+import { isRestrictedToOwnChurch } from '@/lib/helpers'
 
 /**
  * Comunicação → Gestão → Disparos → Aniversariantes (parabéns automático pelo número oficial).
  * GET: configuração, modelos aprovados, igrejas do campo, quem recebe hoje e quantos no mês.
  * PUT: grava a configuração (só modelo aprovado do campo, igrejas do campo, hora 0-23).
+ *      Ligar e desligar têm chaves próprias; desligar cancela o envio automático em aberto.
+ * DELETE: cancela o envio automático em aberto (o de hoje) sem mexer na configuração.
+ * Envio pago do campo inteiro: só quem pode criar disparo oficial (admin), nunca usuário restrito à igreja.
  */
 export const dynamic = 'force-dynamic'
 
 const PERM_VER = 'pastoral_visits.pastoral_hub.aniversariantes'
 const PERM_CONFIGURAR = 'pastoral_visits.pastoral_aniversariantes.configurar'
+const PERM_LIGAR = 'pastoral_visits.pastoral_aniversariantes.ligar'
+const PERM_DESLIGAR = 'pastoral_visits.pastoral_aniversariantes.desligar'
+const MSG_IGREJA = 'O parabéns automático é configurado pela administração do campo.'
+
+async function cancelarAbertos(campoId: string): Promise<number> {
+  return fecharAutomaticos({ ...aniversarioRepo, envio: await montarDependenciasEnvio() }, campoId, null)
+}
 
 async function igrejasDoCampo(campoId: string): Promise<Array<{ id: string; nome: string }>> {
   return prisma.$queryRaw<Array<{ id: string; nome: string }>>`
@@ -30,6 +42,7 @@ export async function GET(req: NextRequest) {
   return withAuth(req, async (user) => {
     const negado = await exigirPermissao(user, PERM_VER)
     if (negado) return negado
+    if (isRestrictedToOwnChurch(user)) return json({ error: MSG_IGREJA }, 403)
     if (!user.campoId) return json({ error: MSG_SEM_CAMPO }, 400)
     try {
       const campoId = user.campoId
@@ -46,7 +59,8 @@ export async function GET(req: NextRequest) {
       const iso = hoje.toISOString().slice(0, 10)
       const fimMes = new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() + 1, 0)).toISOString().slice(0, 10)
       const noMes = await aniversarioRepo.enviadosNoMes(campoId, `${iso.slice(0, 8)}01`, fimMes)
-      return json({ config: cfg, conectado, modelos, igrejas: await igrejasDoCampo(campoId), hoje: { data: iso, pessoas }, enviadosNoMes: noMes })
+      const disparoHoje = await aniversarioRepo.disparoAutomaticoDesde(campoId, inicioDoDiaSaoPaulo(new Date()))
+      return json({ config: cfg, conectado, modelos, igrejas: await igrejasDoCampo(campoId), hoje: { data: iso, pessoas }, enviadosNoMes: noMes, disparoHoje })
     } catch (e) {
       return respostaDeErro(e)
     }
@@ -57,6 +71,7 @@ export async function PUT(req: NextRequest) {
   return withAuth(req, async (user) => {
     const negado = await exigirPermissao(user, PERM_CONFIGURAR)
     if (negado) return negado
+    if (isRestrictedToOwnChurch(user)) return json({ error: MSG_IGREJA }, 403)
     if (!user.campoId) return json({ error: MSG_SEM_CAMPO }, 400)
     let b: Record<string, unknown>
     try {
@@ -68,6 +83,9 @@ export async function PUT(req: NextRequest) {
       const campoId = user.campoId
       const erros: string[] = []
       const ativo = b.ativo === true
+      const antes = (await aniversarioRepo.lerConfig(campoId))?.ativo === true
+      if (ativo && !antes) { const n = await exigirPermissao(user, PERM_LIGAR); if (n) return n }
+      if (!ativo && antes) { const n = await exigirPermissao(user, PERM_DESLIGAR); if (n) return n }
       const hora = Number(b.hora)
       if (!Number.isInteger(hora) || hora < 0 || hora > 23) erros.push('Escolha uma hora de 0 a 23.')
       const modeloId = typeof b.modeloId === 'string' && b.modeloId ? b.modeloId : null
@@ -80,7 +98,7 @@ export async function PUT(req: NextRequest) {
         const m = await modelosRepo.buscar(campoId, modeloId)
         if (!m || m.campoId !== campoId) erros.push('Modelo não encontrado.')
         else if (m.status !== 'APPROVED') erros.push('Escolha um modelo já aprovado pela Meta.')
-        else if (Array.isArray(m.variaveis) && (m.variaveis as Array<{ tipo?: string }>).some((x) => x?.tipo === 'livre') && !livre) {
+        else if (Array.isArray(m.variaveis) && (m.variaveis as Array<{ tipo?: string; posicao?: number }>).some((x) => x?.tipo === 'livre' && x.posicao !== 0) && !livre) {
           erros.push('Preencha o texto que vai no lugar da variável livre do modelo (ex.: nome da igreja).')
         }
       }
@@ -92,7 +110,23 @@ export async function PUT(req: NextRequest) {
       if (erros.length) return json({ error: erros.join(' '), erros }, 400)
       const cfg: ConfigAniversario = { campoId, ativo, modeloId, hora, igrejaIds, valores: livre ? { livre } : {} }
       await aniversarioRepo.gravarConfig(cfg, user.id)
-      return json({ config: cfg })
+      // desligou: o envio de hoje que ainda está na fila para também
+      const cancelados = !ativo && antes ? await cancelarAbertos(campoId) : 0
+      return json({ config: cfg, cancelados })
+    } catch (e) {
+      return respostaDeErro(e)
+    }
+  })
+}
+
+export async function DELETE(req: NextRequest) {
+  return withAuth(req, async (user) => {
+    const negado = await exigirPermissao(user, PERM_DESLIGAR)
+    if (negado) return negado
+    if (isRestrictedToOwnChurch(user)) return json({ error: MSG_IGREJA }, 403)
+    if (!user.campoId) return json({ error: MSG_SEM_CAMPO }, 400)
+    try {
+      return json({ cancelados: await cancelarAbertos(user.campoId) })
     } catch (e) {
       return respostaDeErro(e)
     }

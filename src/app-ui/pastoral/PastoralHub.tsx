@@ -118,7 +118,7 @@ export default function PastoralHub() {
                   Envio em Massa
                 </button>
               </Permissao>
-              <Permissao chave="pastoral_visits.pastoral_hub.aniversariantes" rotulo="Aniversariantes (parabéns automático) — Pastoral Hub" herda="whatsapp_campaigns.view">
+              <Permissao chave="pastoral_visits.pastoral_hub.aniversariantes" rotulo="Aniversariantes (parabéns automático) — Pastoral Hub" herda="whatsapp_oficial.envio.view">
                 <button
                   type="button"
                   onClick={() => setTab('aniversariantes')}

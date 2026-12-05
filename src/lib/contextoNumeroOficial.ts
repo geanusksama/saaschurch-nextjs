@@ -34,6 +34,7 @@ export async function carregarNumeroOficial(instanceId: string | null): Promise<
     .from('whatsapp_instances')
     .select('phone_number, metadata, created_at')
     .neq('provider', 'meta')
+    .eq('is_active', true) // instância desligada não é o WhatsApp da secretaria
     .order('created_at', { ascending: true })
   // instâncias Z-API antigas não têm campo_id (cada igreja tem o próprio banco): entram também
   if (inst.campo_id) q = q.or(`campo_id.eq.${inst.campo_id},campo_id.is.null`)

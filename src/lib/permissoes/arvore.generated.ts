@@ -2096,7 +2096,7 @@ export const COMPONENTES_PERMISSAO: DefPermissao[] = [
   {
     "chave": "pastoral_visits.pastoral_aniversariantes.configurar",
     "rotulo": "Configurar parabéns automático",
-    "herda": "pastoral_visits.pastoral_hub.aniversariantes",
+    "herda": "whatsapp_oficial.envio.criar",
     "arquivo": "src/app-ui/pastoral/PastoralAniversariantes.tsx"
   },
   {
@@ -2216,7 +2216,7 @@ export const COMPONENTES_PERMISSAO: DefPermissao[] = [
   {
     "chave": "pastoral_visits.pastoral_hub.aniversariantes",
     "rotulo": "Aniversariantes (parabéns automático) — Pastoral Hub",
-    "herda": "whatsapp_campaigns.view",
+    "herda": "whatsapp_oficial.envio.view",
     "arquivo": "src/app-ui/pastoral/PastoralHub.tsx"
   },
   {

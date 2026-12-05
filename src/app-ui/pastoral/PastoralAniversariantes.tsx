@@ -20,7 +20,9 @@ import { printReport, type PrintOrientation } from '../../lib/printReport';
 type Config = { ativo: boolean; modeloId: string | null; hora: number; igrejaIds: string[]; valores: { livre?: string } };
 type Modelo = { id: string; nome: string; categoria: string; variaveis: unknown };
 type Pessoa = { id: string; nome: string; igreja: string; celular: string | null };
-type Dados = { config: Config; conectado: boolean; modelos: Modelo[]; igrejas: Array<{ id: string; nome: string }>; hoje: { data: string; pessoas: Pessoa[] }; enviadosNoMes: number };
+type DisparoHoje = { id: string; status: string; total: number; enviados: number; entregues: number; falhos: number; motivo: string | null };
+type Dados = { config: Config; conectado: boolean; modelos: Modelo[]; igrejas: Array<{ id: string; nome: string }>; hoje: { data: string; pessoas: Pessoa[] }; enviadosNoMes: number; disparoHoje: DisparoHoje | null };
+const ROTULO_DISPARO: Record<string, string> = { enviando: 'Enviando', aguardando_limite: 'Aguardando limite do número', agendado: 'Agendado', pausado: 'Pausado', concluido: 'Concluído', cancelado: 'Cancelado' };
 
 const URL = `${apiBase}/meta/aniversario`;
 const TAMANHOS = [25, 50, 100, 200];
@@ -37,6 +39,7 @@ export default function PastoralAniversariantes() {
   const [form, setForm] = useState<Config | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [confirmarLigar, setConfirmarLigar] = useState(false);
+  const [confirmarCancelar, setConfirmarCancelar] = useState(false);
   const [pagina, setPagina] = useState(1);
   const [tamanho, setTamanho] = useState(25);
   const [impressao, setImpressao] = useState(false);
@@ -96,6 +99,21 @@ export default function PastoralAniversariantes() {
     } finally {
       setSalvando(false);
       setConfirmarLigar(false);
+    }
+  };
+
+  const cancelarHoje = async () => {
+    setSalvando(true);
+    try {
+      const r = await fetch(URL, { method: 'DELETE', headers: cabecalhos() });
+      if (!r.ok) { toast.error(await lerErro(r)); return; }
+      toast.success('Envio de hoje cancelado. Quem ainda não recebeu não recebe mais hoje.');
+      carregar();
+    } catch {
+      toast.error('Não foi possível falar com o servidor.');
+    } finally {
+      setSalvando(false);
+      setConfirmarCancelar(false);
     }
   };
 
@@ -160,7 +178,7 @@ export default function PastoralAniversariantes() {
           )}
         </fieldset>
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          <Permissao chave="pastoral_visits.pastoral_aniversariantes.configurar" rotulo="Configurar parabéns automático" herda="pastoral_visits.pastoral_hub.aniversariantes">
+          <Permissao chave="pastoral_visits.pastoral_aniversariantes.configurar" rotulo="Configurar parabéns automático" herda="whatsapp_oficial.envio.criar">
             <button type="button" disabled={salvando} onClick={() => void salvar({ ...form, ativo: dados.config.ativo })}
               className="inline-flex h-10 items-center gap-2 rounded-[10px] border border-slate-200 bg-white px-3.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">
               <Save className="size-4" /> Salvar
@@ -169,7 +187,7 @@ export default function PastoralAniversariantes() {
           {dados.config.ativo ? (
             <Permissao chave="pastoral_visits.pastoral_aniversariantes.desligar" rotulo="Desligar parabéns automático" herda="pastoral_visits.pastoral_aniversariantes.configurar">
               <button type="button" disabled={salvando} onClick={() => void salvar({ ...form, ativo: false })}
-                className="inline-flex h-10 items-center gap-2 rounded-[10px] bg-red-600 px-3.5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60">Desligar</button>
+                className="inline-flex h-10 items-center gap-2 rounded-[10px] bg-red-600 px-3.5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60" title="Desliga e cancela o envio de hoje que ainda estiver na fila">Desligar</button>
             </Permissao>
           ) : (
             <Permissao chave="pastoral_visits.pastoral_aniversariantes.ligar" rotulo="Ligar parabéns automático" herda="pastoral_visits.pastoral_aniversariantes.configurar">
@@ -182,6 +200,24 @@ export default function PastoralAniversariantes() {
           </span>
         </div>
       </section>
+
+      {dados.disparoHoje && (
+        <section className="flex flex-wrap items-center gap-3 rounded-[18px] border border-[#e8ecf1] bg-white px-5 py-3.5 text-sm md:rounded-[22px] dark:border-slate-700 dark:bg-slate-800">
+          <span className="font-bold">Envio de hoje:</span>
+          <span>{ROTULO_DISPARO[dados.disparoHoje.status] ?? dados.disparoHoje.status}</span>
+          <span className="text-slate-500 dark:text-slate-400">
+            {dados.disparoHoje.enviados} de {dados.disparoHoje.total} enviadas · {dados.disparoHoje.entregues} entregues · {dados.disparoHoje.falhos} com falha
+            {dados.disparoHoje.motivo ? ` · ${dados.disparoHoje.motivo}` : ''}
+          </span>
+          <div className="flex-1" />
+          {['enviando', 'aguardando_limite', 'agendado', 'pausado'].includes(dados.disparoHoje.status) && (
+            <Permissao chave="pastoral_visits.pastoral_aniversariantes.desligar" rotulo="Desligar parabéns automático" herda="pastoral_visits.pastoral_aniversariantes.configurar">
+              <button type="button" disabled={salvando} onClick={() => setConfirmarCancelar(true)}
+                className="inline-flex h-9 items-center gap-2 rounded-[10px] border border-red-200 bg-white px-3 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-60 dark:border-red-900 dark:bg-slate-800 dark:text-red-400">Cancelar envio de hoje</button>
+            </Permissao>
+          )}
+        </section>
+      )}
 
       <section className="overflow-hidden rounded-[18px] border border-[#e8ecf1] bg-white md:rounded-[22px] dark:border-slate-700 dark:bg-slate-800">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#eef2f6] px-5 py-3.5 dark:border-slate-700">
@@ -247,6 +283,17 @@ export default function PastoralAniversariantes() {
           columnOptions={colunas.map((c) => ({ value: c.id, label: c.rotulo, defaultChecked: true }))}
           defaultOrientation="portrait" />
       )}
+
+      <ConfirmDialog
+        open={confirmarCancelar}
+        variant="danger"
+        loading={salvando}
+        title="Cancelar o envio de hoje?"
+        message="Quem ainda não recebeu o parabéns de hoje não recebe mais hoje. O parabéns automático continua ligado para os próximos dias (para parar de vez, use Desligar)."
+        confirmLabel="Cancelar envio"
+        onConfirm={() => void cancelarHoje()}
+        onCancel={() => setConfirmarCancelar(false)}
+      />
 
       <ConfirmDialog
         open={confirmarLigar}

@@ -76,3 +76,41 @@ export async function enviadosNoMes(campoId: string, de: string, ate: string): P
     SELECT count(*) AS n FROM meta_aniversario_envio WHERE campo_id = ${campoId}::uuid AND data BETWEEN ${de}::date AND ${ate}::date`
   return Number(r[0]?.n ?? 0)
 }
+
+export async function liberarReservas(campoId: string, data: string, membroIds: string[]): Promise<void> {
+  if (!membroIds.length) return
+  await prisma.$executeRaw`
+    DELETE FROM meta_aniversario_envio
+    WHERE campo_id = ${campoId}::uuid AND data = ${data}::date AND disparo_id IS NULL AND membro_id = ANY(${membroIds}::uuid[])`
+}
+
+/** Telefones que já receberam mensagem oficial desde `desde`: fila oficial e campanhas pela instância oficial do campo. */
+export async function telefonesComEnvioOficialDesde(campoId: string, desde: Date): Promise<string[]> {
+  const r = await prisma.$queryRaw<Array<{ telefone: string }>>`
+    SELECT e.telefone FROM meta_whatsapp_envios e
+    WHERE e.campo_id = ${campoId}::uuid AND e.enviado_em >= ${desde}
+    UNION
+    SELECT cr.phone FROM whatsapp_campaign_recipients cr
+    JOIN whatsapp_instances wi ON wi.id = cr.instance_id
+    WHERE wi.provider = 'meta' AND wi.campo_id = ${campoId}::uuid AND cr.sent_at >= ${desde} AND cr.phone IS NOT NULL`
+  return r.map((x) => x.telefone)
+}
+
+/** Disparos automáticos de parabéns ainda abertos (antes de `antesDe`, ou todos). */
+export async function automaticosAbertos(campoId: string, antesDe: Date | null): Promise<string[]> {
+  const corte = antesDe ? Prisma.sql`AND criado_em < ${antesDe}` : Prisma.empty
+  const r = await prisma.$queryRaw<Array<{ id: string }>>`
+    SELECT id::text FROM meta_whatsapp_disparos
+    WHERE campo_id = ${campoId}::uuid AND nome LIKE 'Parabéns automático%'
+      AND status IN ('enviando', 'aguardando_limite', 'agendado', 'pausado') ${corte}`
+  return r.map((x) => x.id)
+}
+
+/** Disparo automático de hoje (para a tela): situação e contadores. */
+export async function disparoAutomaticoDesde(campoId: string, desde: Date): Promise<{ id: string; status: string; total: number; enviados: number; entregues: number; falhos: number; motivo: string | null } | null> {
+  const r = await prisma.$queryRaw<Array<{ id: string; status: string; total: number; enviados: number; entregues: number; falhos: number; motivo: string | null }>>`
+    SELECT id::text, status, total, enviados, entregues, falhos, motivo FROM meta_whatsapp_disparos
+    WHERE campo_id = ${campoId}::uuid AND nome LIKE 'Parabéns automático%' AND criado_em >= ${desde}
+    ORDER BY criado_em DESC LIMIT 1`
+  return r[0] ?? null
+}
