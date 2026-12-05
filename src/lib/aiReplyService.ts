@@ -21,6 +21,7 @@ import { extrairReacao, semEmoji } from '@/lib/reacaoAgente'
 import { extrairOpcoes, type OpcoesMensagem } from '@/lib/opcoesAgente'
 import { elevenLabsPronta, getElevenLabsConfig, transcreverAudio } from '@/lib/elevenlabs'
 import { lerAprendizado } from '@/lib/aprendizadoAgente'
+import { carregarNumeroOficial, textoNumeroOficial } from '@/lib/contextoNumeroOficial'
 
 export interface ChatTurn {
   role: 'user' | 'assistant'
@@ -244,7 +245,9 @@ export async function generateAgentTurn(conversationId: string): Promise<AgentTu
   const agoraBrt = new Date(Date.now() - 180 * 60_000)
   const diasDaSemana = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado']
 
-  const ehRecepcao = agent.role === 'recepcao'
+  // número oficial (Meta): agradece e manda pedidos para a secretaria — sem cadastro da recepção
+  const numeroOficial = await carregarNumeroOficial(conv.instance_id)
+  const ehRecepcao = agent.role === 'recepcao' && !numeroOficial.oficial
   const meta = (conv.metadata ?? {}) as Record<string, unknown>
   // pedidos que o número já fez (home, agente, secretaria): o agente manda os
   // links de acompanhamento e não abre um Quero ser Membro repetido
@@ -304,6 +307,7 @@ export async function generateAgentTurn(conversationId: string): Promise<AgentTu
             'normalmente. Se aparecer "[mensagem de voz que não foi possível ouvir]", peça com gentileza que ela escreva ou mande o áudio de novo.')
       : '',
     contextoRecepcao,
+    numeroOficial.oficial ? textoNumeroOficial(numeroOficial.telefoneSecretaria) : '',
     await lerAprendizado(agent.id),
   ].filter(Boolean).join('\n')
 
