@@ -16,7 +16,7 @@
  */
 
 import { useState, useEffect } from 'react';
-import { LayoutGrid, Send, MessagesSquare, FileSpreadsheet, CalendarClock, LayoutDashboard, MapPin } from 'lucide-react';
+import { LayoutGrid, Send, MessagesSquare, FileSpreadsheet, CalendarClock, LayoutDashboard, MapPin, CakeSlice } from 'lucide-react';
 import PastoralKanban from './PastoralKanban';
 import PastoralMassSend from './PastoralMassSend';
 import PastoralSendHistory from './PastoralSendHistory';
@@ -24,15 +24,16 @@ import PastoralImports from './PastoralImports';
 import PastoralDistribuicao from './PastoralDistribuicao';
 import PastoralCronograma from './PastoralCronograma';
 import PastoralDashboard from './PastoralDashboard';
+import PastoralAniversariantes from './PastoralAniversariantes';
 import { usePermissions } from '../../lib/usePermissions';
 import { Permissao, usePode } from '../../lib/permissoes/Permissao';
 
-type HubTab = 'pipeline' | 'mass-send' | 'sends' | 'imports' | 'distribuicao' | 'cronograma' | 'dashboard';
+type HubTab = 'pipeline' | 'mass-send' | 'aniversariantes' | 'sends' | 'imports' | 'distribuicao' | 'cronograma' | 'dashboard';
 
 /** Abas agrupadas (05/12/2026): Atendimento (dia a dia pastoral) e Disparos (WhatsApp). */
 const GRUPO_DA_ABA: Record<HubTab, 'atendimento' | 'disparos'> = {
   pipeline: 'atendimento', distribuicao: 'atendimento', dashboard: 'atendimento',
-  'mass-send': 'disparos', cronograma: 'disparos', sends: 'disparos', imports: 'disparos',
+  'mass-send': 'disparos', aniversariantes: 'disparos', cronograma: 'disparos', sends: 'disparos', imports: 'disparos',
 };
 
 function currentProfileType(): string {
@@ -110,6 +111,9 @@ export default function PastoralHub() {
               <Permissao chave="pastoral_visits.pastoral_hub.envio_em_massa" rotulo="Envio em Massa — Pastoral Hub" herda="whatsapp_campaigns.view">
                 {tabBtn('mass-send', Send, 'Envio em Massa')}
               </Permissao>
+              <Permissao chave="pastoral_visits.pastoral_hub.aniversariantes" rotulo="Aniversariantes (parabéns automático) — Pastoral Hub" herda="whatsapp_campaigns.view">
+                {tabBtn('aniversariantes', CakeSlice, 'Aniversariantes')}
+              </Permissao>
               {tabBtn('cronograma', CalendarClock, 'Cronograma')}
               <Permissao chave="pastoral_visits.pastoral_hub.envios" rotulo="Envios — Pastoral Hub" herda="pastoral_visits.view">
                 {tabBtn('sends', MessagesSquare, 'Envios')}
@@ -140,6 +144,11 @@ export default function PastoralHub() {
           {tab === 'imports' && (
             <div className="flex-1 min-h-0">
               <PastoralImports />
+            </div>
+          )}
+          {tab === 'aniversariantes' && (
+            <div className="flex-1 min-h-0 overflow-y-auto">
+              <PastoralAniversariantes />
             </div>
           )}
           {tab === 'distribuicao' && (
