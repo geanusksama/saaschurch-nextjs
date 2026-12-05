@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-03T12:22:38.242Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-05T00:52:43.992Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline 1cfa4027bf46ec50
+-- Baseline 9662c7a384d15bf3
 
 -- Funcoes e procedures
 set check_function_bodies = false;
@@ -371,7 +371,7 @@ CREATE OR REPLACE FUNCTION public.appv3_atualizar_contato(p_nome text, p_celular
 AS $function$
 declare p public.appv3_perfis;
 begin
-  select * into p from public.appv3_perfis where auth_user_id = auth.uid() for update;
+  select * into p from public.appv3_perfis where id = public.appv3_exigir_aprovado() for update;
   if p.id is null then raise exception 'SEM_PERFIL'; end if;
   update public.appv3_perfis
      set celular = coalesce(nullif(regexp_replace(coalesce(p_celular, ''), '\D', '', 'g'), ''), celular),
@@ -429,6 +429,20 @@ AS $function$
 $function$
 ;
 
+CREATE OR REPLACE FUNCTION public.appv3_campo_do_ministerio(p_ministry uuid)
+ RETURNS uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select coalesce(mi.campo_id, r.campo_id)
+    from public.ministries mi
+    left join public.churches c on c.id = mi.church_id
+    left join public.regionais r on r.id = c.regional_id
+   where mi.id = p_ministry
+$function$
+;
+
 CREATE OR REPLACE FUNCTION public.appv3_codigo(p_prefixo text)
  RETURNS text
  LANGUAGE sql
@@ -449,7 +463,7 @@ declare
   prod public.appv3_produtos; op public.appv3_evento_opcoes; ev public.appv3_eventos;
   v_qtd int; v_total numeric(12,2) := 0; v_cor text; v_tam text; v_status text; v_metodo text;
 begin
-  select * into p from public.appv3_perfis where auth_user_id = auth.uid();
+  select * into p from public.appv3_perfis where id = public.appv3_exigir_aprovado();
   if p.id is null then raise exception 'SEM_PERFIL'; end if;
   if jsonb_typeof(p_itens) <> 'array' or jsonb_array_length(p_itens) = 0 then raise exception 'CARRINHO_VAZIO'; end if;
   v_metodo := upper(coalesce(p_metodo, 'PIX'));
@@ -510,7 +524,9 @@ CREATE OR REPLACE FUNCTION public.appv3_criar_perfil(p_campo uuid, p_regional uu
  SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-declare p public.appv3_perfis; v_email text;
+declare
+  p public.appv3_perfis; v_email text; v_old public.appv3_perfis;
+  v_muda boolean; v_sis_campo boolean;
 begin
   if auth.uid() is null then raise exception 'NAO_AUTENTICADO'; end if;
   if not exists (select 1 from public.churches c join public.regionais r on r.id = c.regional_id
@@ -519,9 +535,16 @@ begin
   end if;
   select email into v_email from auth.users where id = auth.uid();
 
-  insert into public.appv3_perfis (auth_user_id, campo_id, regional_id, church_id, nome, celular, email)
+  select * into v_old from public.appv3_perfis where auth_user_id = auth.uid();
+  v_sis_campo := public.appv3_usuario_sistema_campo(v_email, p_campo);
+  -- o campo só muda em perfil ainda sem vínculo (regra já existente abaixo)
+  v_muda := v_old.id is not null and v_old.member_id is null and v_old.campo_id is distinct from p_campo;
+
+  insert into public.appv3_perfis (auth_user_id, campo_id, regional_id, church_id, nome, celular, email, acesso, acesso_em, acesso_motivo)
   values (auth.uid(), p_campo, p_regional, p_igreja, coalesce(nullif(trim(p_nome), ''), split_part(v_email, '@', 1)),
-          nullif(trim(p_celular), ''), v_email)
+          nullif(trim(p_celular), ''), v_email,
+          case when v_sis_campo then 'APROVADO' else 'PENDENTE' end, now(),
+          case when v_sis_campo then 'Usuário do sistema' else null end)
   on conflict (auth_user_id) do update
      set campo_id    = case when appv3_perfis.member_id is null then excluded.campo_id else appv3_perfis.campo_id end,
          regional_id = case when appv3_perfis.member_id is null then excluded.regional_id else appv3_perfis.regional_id end,
@@ -529,6 +552,12 @@ begin
          nome        = case when nullif(trim(p_nome), '') is null then appv3_perfis.nome else excluded.nome end,
          celular     = coalesce(excluded.celular, appv3_perfis.celular),
          email       = excluded.email,
+         acesso        = case when not v_muda then appv3_perfis.acesso when v_sis_campo then 'APROVADO' else 'PENDENTE' end,
+         acesso_por    = case when v_muda then null else appv3_perfis.acesso_por end,
+         acesso_em     = case when v_muda then now() else appv3_perfis.acesso_em end,
+         acesso_motivo = case when not v_muda then appv3_perfis.acesso_motivo
+                              when v_sis_campo then 'Usuário do sistema'
+                              else 'Troca de campo' end,
          atualizado_em = now()
   returning * into p;
   return p;
@@ -550,7 +579,7 @@ CREATE OR REPLACE FUNCTION public.appv3_diretorio(p_q text DEFAULT NULL::text, p
 AS $function$
 declare eu public.appv3_perfis;
 begin
-  select * into eu from public.appv3_perfis where auth_user_id = auth.uid();
+  select * into eu from public.appv3_perfis where id = public.appv3_exigir_aprovado();
   if eu.id is null then return '[]'::jsonb; end if;
   return coalesce((
     select jsonb_agg(public.appv3_linha_diretorio(pp.id, eu.id) order by pp.nome)
@@ -573,7 +602,7 @@ CREATE OR REPLACE FUNCTION public.appv3_ebd_turmas()
 AS $function$
 declare p public.appv3_perfis;
 begin
-  select * into p from public.appv3_perfis where auth_user_id = auth.uid();
+  select * into p from public.appv3_perfis where id = public.appv3_exigir_aprovado();
   if p.id is null then return '[]'::jsonb; end if;
   return coalesce((
     select jsonb_agg(jsonb_build_object(
@@ -620,7 +649,7 @@ AS $function$
                order by r.name)
           from public.regionais r where r.campo_id = ca.id and r.deleted_at is null), '[]'::jsonb)
     ) x
-    from public.campos ca where ca.deleted_at is null
+    from public.campos ca where ca.deleted_at is null and coalesce(ca.name, '') not like '[E2E]%'
   ) s
 $function$
 ;
@@ -679,6 +708,21 @@ begin
 end $function$
 ;
 
+CREATE OR REPLACE FUNCTION public.appv3_exigir_aprovado()
+ RETURNS uuid
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare v uuid := public.appv3_meu_perfil_id();
+begin
+  if v is null and exists (select 1 from public.appv3_perfis where auth_user_id = auth.uid()) then
+    raise exception 'NAO_APROVADO';
+  end if;
+  return v;
+end $function$
+;
+
 CREATE OR REPLACE FUNCTION public.appv3_faceid_cadastrar(p_foto text, p_atualizar boolean DEFAULT false)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -692,7 +736,7 @@ declare
   v_prefixo text;
   v_n int;
 begin
-  select * into p from public.appv3_perfis where auth_user_id = auth.uid();
+  select * into p from public.appv3_perfis where id = public.appv3_exigir_aprovado();
   if p.id is null then raise exception 'SEM_PERFIL'; end if;
   if p.member_id is null then raise exception 'FACEID_SEM_VINCULO'; end if;
   select * into m from public.members where id = p.member_id;
@@ -732,7 +776,7 @@ CREATE OR REPLACE FUNCTION public.appv3_faceid_status(p_batch uuid DEFAULT NULL:
 AS $function$
 declare v_member uuid; v_batch uuid;
 begin
-  select member_id into v_member from public.appv3_perfis where auth_user_id = auth.uid();
+  select member_id into v_member from public.appv3_perfis where id = public.appv3_exigir_aprovado();
   if v_member is null then return jsonb_build_object('batch_id', null, 'jobs', '[]'::jsonb); end if;
   v_batch := coalesce(p_batch, (select j.batch_id from public.face_enrollment_jobs j where j.member_id = v_member order by j.created_at desc limit 1));
   return jsonb_build_object(
@@ -758,7 +802,7 @@ declare m public.members;
 begin
   select mm.* into m from public.members mm
     join public.appv3_perfis p on p.member_id = mm.id
-   where p.auth_user_id = auth.uid();
+   where p.id = public.appv3_exigir_aprovado();
   if m.id is null then return jsonb_build_object('vinculado', false, 'pessoas', '[]'::jsonb); end if;
   return jsonb_build_object(
     'vinculado', true,
@@ -895,13 +939,26 @@ AS $function$
 $function$
 ;
 
+CREATE OR REPLACE FUNCTION public.appv3_meu_acesso()
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select jsonb_build_object('situacao', p.acesso, 'campo_id', p.campo_id, 'campo_nome', c.name, 'motivo', p.acesso_motivo)
+    from public.appv3_perfis p
+    left join public.campos c on c.id = p.campo_id
+   where p.auth_user_id = auth.uid()
+$function$
+;
+
 CREATE OR REPLACE FUNCTION public.appv3_meu_campo_id()
  RETURNS uuid
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select campo_id from public.appv3_perfis where auth_user_id = auth.uid()
+  select campo_id from public.appv3_perfis where auth_user_id = auth.uid() and acesso = 'APROVADO'
 $function$
 ;
 
@@ -913,7 +970,7 @@ CREATE OR REPLACE FUNCTION public.appv3_meu_cartao()
 AS $function$
 declare p public.appv3_perfis; v jsonb;
 begin
-  select * into p from public.appv3_perfis where auth_user_id = auth.uid();
+  select * into p from public.appv3_perfis where id = public.appv3_exigir_aprovado();
   if p.id is null then return null; end if;
 
   select jsonb_build_object(
@@ -965,7 +1022,7 @@ CREATE OR REPLACE FUNCTION public.appv3_meu_perfil_id()
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select id from public.appv3_perfis where auth_user_id = auth.uid()
+  select id from public.appv3_perfis where auth_user_id = auth.uid() and acesso = 'APROVADO'
 $function$
 ;
 
@@ -977,7 +1034,7 @@ CREATE OR REPLACE FUNCTION public.appv3_minha_igreja()
 AS $function$
 declare p public.appv3_perfis; c public.churches; h public.headquarters;
 begin
-  select * into p from public.appv3_perfis where auth_user_id = auth.uid();
+  select * into p from public.appv3_perfis where id = public.appv3_exigir_aprovado();
   if p.id is null then return null; end if;
   select * into c from public.churches where id = p.church_id;
   -- Sede do campo definida no painel (Mobile › Configurações); sem ela, a
@@ -1020,7 +1077,7 @@ CREATE OR REPLACE FUNCTION public.appv3_ministerios()
 AS $function$
 declare p public.appv3_perfis;
 begin
-  select * into p from public.appv3_perfis where auth_user_id = auth.uid();
+  select * into p from public.appv3_perfis where id = public.appv3_exigir_aprovado();
   if p.id is null then return '[]'::jsonb; end if;
   return coalesce((
     select jsonb_agg(x order by x->>'nome') from (
@@ -1047,12 +1104,7 @@ CREATE OR REPLACE FUNCTION public.appv3_mundial_publico(p_campo uuid DEFAULT NUL
 AS $function$
 declare m public.appv3_igreja_mundial;
 begin
-  if p_campo is not null then
-    select * into m from public.appv3_igreja_mundial where chave = p_campo::text and ativo;
-  end if;
-  if m.id is null then
-    select * into m from public.appv3_igreja_mundial where chave = 'padrao' and ativo;
-  end if;
+  select * into m from public.appv3_igreja_mundial where chave = 'padrao' and ativo;
   if m.id is null then return null; end if;
 
   return jsonb_build_object(
@@ -1082,7 +1134,7 @@ CREATE OR REPLACE FUNCTION public.appv3_perfil_publico(p_perfil uuid)
 AS $function$
 declare eu public.appv3_perfis;
 begin
-  select * into eu from public.appv3_perfis where auth_user_id = auth.uid();
+  select * into eu from public.appv3_perfis where id = public.appv3_exigir_aprovado();
   if eu.id is null or not exists (select 1 from public.appv3_perfis
                                    where id = p_perfil and campo_id = eu.campo_id and (publico or id = eu.id)) then
     return null;
@@ -1115,7 +1167,7 @@ CREATE OR REPLACE FUNCTION public.appv3_registrar_contribuicao(p_tipo text, p_va
 AS $function$
 declare p public.appv3_perfis; c public.appv3_contribuicoes; v_tipo text := upper(p_tipo);
 begin
-  select * into p from public.appv3_perfis where auth_user_id = auth.uid();
+  select * into p from public.appv3_perfis where id = public.appv3_exigir_aprovado();
   if p.id is null then raise exception 'SEM_PERFIL'; end if;
   if v_tipo not in ('DIZIMO','OFERTA') then raise exception 'TIPO_INVALIDO'; end if;
   if p_valor is null or p_valor <= 0 or p_valor > 100000 then raise exception 'VALOR_INVALIDO'; end if;
@@ -1190,6 +1242,41 @@ AS $function$
     when t is null then null
     when upper(translate(t, 'ÁÀÃÂÉÊÍÓÔÕÚÇáàãâéêíóôõúç', 'AAAAEEIOOOUCaaaaeeiooouc')) like 'ATIV%' then 'ATIVO'
     else upper(t) end
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.appv3_usuario_sistema(p_email text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select exists (
+    select 1 from public.users u
+     where lower(u.email) = lower(p_email)
+       and u.is_active is true
+       and u.deleted_at is null
+       and u.profile_type is distinct from 'pending'
+  )
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.appv3_usuario_sistema_campo(p_email text, p_campo uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select exists (
+    select 1 from public.users u
+     where lower(u.email) = lower(p_email)
+       and u.is_active is true
+       and u.deleted_at is null
+       and u.profile_type is distinct from 'pending'
+       and (u.profile_type in ('master', 'admin')
+            or u.campo_id = p_campo
+            or exists (select 1 from public.user_campos uc where uc.user_id = u.id and uc.campo_id = p_campo))
+  )
 $function$
 ;
 

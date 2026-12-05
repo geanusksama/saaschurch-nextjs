@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-03T12:22:38.250Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-05T00:52:43.999Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline 1cfa4027bf46ec50
+-- Baseline 9662c7a384d15bf3
 
 -- Row Level Security
 alter table "public"."_prisma_migrations" enable row level security;
@@ -49,6 +49,7 @@ alter table "public"."appv3_biblia_salvos" enable row level security;
 alter table "public"."appv3_campo_config" enable row level security;
 alter table "public"."appv3_cartoes" enable row level security;
 alter table "public"."appv3_categorias" enable row level security;
+alter table "public"."appv3_codigos_usados" enable row level security;
 alter table "public"."appv3_contribuicoes" enable row level security;
 alter table "public"."appv3_convite_modelos" enable row level security;
 alter table "public"."appv3_ebd_licoes" enable row level security;
@@ -626,50 +627,56 @@ drop policy if exists "appv3_cartoes_dono" on "public"."appv3_cartoes";
 create policy "appv3_cartoes_dono" on "public"."appv3_cartoes" as permissive for all to "authenticated" using ((perfil_id = appv3_meu_perfil_id())) with check ((perfil_id = appv3_meu_perfil_id()));
 drop policy if exists "appv3_contribuicoes_dono" on "public"."appv3_contribuicoes";
 create policy "appv3_contribuicoes_dono" on "public"."appv3_contribuicoes" as permissive for all to "authenticated" using ((perfil_id = appv3_meu_perfil_id())) with check ((perfil_id = appv3_meu_perfil_id()));
-drop policy if exists "appv3_convite_modelos_leitura" on "public"."appv3_convite_modelos";
-create policy "appv3_convite_modelos_leitura" on "public"."appv3_convite_modelos" as permissive for select to "anon", "authenticated" using (ativo);
-drop policy if exists "appv3_ebd_licoes_leitura" on "public"."appv3_ebd_licoes";
-create policy "appv3_ebd_licoes_leitura" on "public"."appv3_ebd_licoes" as permissive for select to "anon", "authenticated" using (publicado);
+drop policy if exists "appv3_convite_modelos_campo" on "public"."appv3_convite_modelos";
+create policy "appv3_convite_modelos_campo" on "public"."appv3_convite_modelos" as permissive for select to "authenticated" using ((ativo AND (campo_id = appv3_meu_campo_id())));
+drop policy if exists "appv3_ebd_licoes_campo" on "public"."appv3_ebd_licoes";
+create policy "appv3_ebd_licoes_campo" on "public"."appv3_ebd_licoes" as permissive for select to "authenticated" using ((publicado AND (campo_id = appv3_meu_campo_id())));
 drop policy if exists "appv3_ebd_matriculas_dono" on "public"."appv3_ebd_matriculas";
 create policy "appv3_ebd_matriculas_dono" on "public"."appv3_ebd_matriculas" as permissive for all to "authenticated" using ((perfil_id = appv3_meu_perfil_id())) with check ((perfil_id = appv3_meu_perfil_id()));
-drop policy if exists "appv3_ebd_turmas_leitura" on "public"."appv3_ebd_turmas";
-create policy "appv3_ebd_turmas_leitura" on "public"."appv3_ebd_turmas" as permissive for select to "anon", "authenticated" using (ativo);
+drop policy if exists "appv3_ebd_turmas_campo" on "public"."appv3_ebd_turmas";
+create policy "appv3_ebd_turmas_campo" on "public"."appv3_ebd_turmas" as permissive for select to "authenticated" using ((ativo AND (campo_id = appv3_meu_campo_id())));
 drop policy if exists "appv3_evento_opcoes_leitura" on "public"."appv3_evento_opcoes";
-create policy "appv3_evento_opcoes_leitura" on "public"."appv3_evento_opcoes" as permissive for select to "anon", "authenticated" using (ativo);
+create policy "appv3_evento_opcoes_leitura" on "public"."appv3_evento_opcoes" as permissive for select to "anon", "authenticated" using ((ativo AND (EXISTS ( SELECT 1
+   FROM appv3_eventos e
+  WHERE (e.id = appv3_evento_opcoes.evento_id)))));
+drop policy if exists "appv3_eventos_campo" on "public"."appv3_eventos";
+create policy "appv3_eventos_campo" on "public"."appv3_eventos" as permissive for select to "authenticated" using ((publicado AND ((escopo)::text = 'CAMPO'::text) AND (campo_id = appv3_meu_campo_id())));
 drop policy if exists "appv3_eventos_leitura" on "public"."appv3_eventos";
-create policy "appv3_eventos_leitura" on "public"."appv3_eventos" as permissive for select to "anon", "authenticated" using (publicado);
+create policy "appv3_eventos_leitura" on "public"."appv3_eventos" as permissive for select to "anon", "authenticated" using ((publicado AND ((escopo)::text = 'MUNDIAL'::text)));
 drop policy if exists "appv3_familiares_dono" on "public"."appv3_familiares";
 create policy "appv3_familiares_dono" on "public"."appv3_familiares" as permissive for all to "authenticated" using ((perfil_id = appv3_meu_perfil_id())) with check ((perfil_id = appv3_meu_perfil_id()));
 drop policy if exists "appv3_igreja_mundial_leitura" on "public"."appv3_igreja_mundial";
 create policy "appv3_igreja_mundial_leitura" on "public"."appv3_igreja_mundial" as permissive for select to "anon", "authenticated" using (ativo);
 drop policy if exists "appv3_igreja_perfil_leitura" on "public"."appv3_igreja_perfil";
-create policy "appv3_igreja_perfil_leitura" on "public"."appv3_igreja_perfil" as permissive for select to "anon", "authenticated" using (true);
+create policy "appv3_igreja_perfil_leitura" on "public"."appv3_igreja_perfil" as permissive for select to "authenticated" using ((appv3_campo_da_igreja(church_id) = appv3_meu_campo_id()));
 drop policy if exists "appv3_ingressos_dono" on "public"."appv3_ingressos";
 create policy "appv3_ingressos_dono" on "public"."appv3_ingressos" as permissive for all to "authenticated" using ((perfil_id = appv3_meu_perfil_id())) with check ((perfil_id = appv3_meu_perfil_id()));
-drop policy if exists "appv3_jogos_conteudo_leitura" on "public"."appv3_jogos_conteudo";
-create policy "appv3_jogos_conteudo_leitura" on "public"."appv3_jogos_conteudo" as permissive for select to "anon", "authenticated" using (ativo);
+drop policy if exists "appv3_jogos_conteudo_campo" on "public"."appv3_jogos_conteudo";
+create policy "appv3_jogos_conteudo_campo" on "public"."appv3_jogos_conteudo" as permissive for select to "authenticated" using ((ativo AND (appv3_meu_campo_id() IS NOT NULL) AND ((campo_id IS NULL) OR (campo_id = appv3_meu_campo_id()))));
 drop policy if exists "appv3_jogos_pontos_dono" on "public"."appv3_jogos_pontos";
 create policy "appv3_jogos_pontos_dono" on "public"."appv3_jogos_pontos" as permissive for all to "authenticated" using ((perfil_id = appv3_meu_perfil_id())) with check ((perfil_id = appv3_meu_perfil_id()));
-drop policy if exists "appv3_lideranca_leitura" on "public"."appv3_lideranca";
-create policy "appv3_lideranca_leitura" on "public"."appv3_lideranca" as permissive for select to "anon", "authenticated" using (ativo);
-drop policy if exists "appv3_loja_destaques_leitura" on "public"."appv3_loja_destaques";
-create policy "appv3_loja_destaques_leitura" on "public"."appv3_loja_destaques" as permissive for select to "anon", "authenticated" using (ativo);
-drop policy if exists "appv3_midias_leitura" on "public"."appv3_midias";
-create policy "appv3_midias_leitura" on "public"."appv3_midias" as permissive for select to "anon", "authenticated" using (publicado);
+drop policy if exists "appv3_lideranca_campo" on "public"."appv3_lideranca";
+create policy "appv3_lideranca_campo" on "public"."appv3_lideranca" as permissive for select to "authenticated" using ((ativo AND (campo_id = appv3_meu_campo_id())));
+drop policy if exists "appv3_loja_destaques_campo" on "public"."appv3_loja_destaques";
+create policy "appv3_loja_destaques_campo" on "public"."appv3_loja_destaques" as permissive for select to "authenticated" using ((ativo AND (campo_id = appv3_meu_campo_id())));
+drop policy if exists "appv3_midias_campo" on "public"."appv3_midias";
+create policy "appv3_midias_campo" on "public"."appv3_midias" as permissive for select to "authenticated" using ((publicado AND (campo_id = appv3_meu_campo_id())));
 drop policy if exists "appv3_ministerio_info_leitura" on "public"."appv3_ministerio_info";
-create policy "appv3_ministerio_info_leitura" on "public"."appv3_ministerio_info" as permissive for select to "anon", "authenticated" using (true);
+create policy "appv3_ministerio_info_leitura" on "public"."appv3_ministerio_info" as permissive for select to "authenticated" using ((appv3_campo_do_ministerio(ministry_id) = appv3_meu_campo_id()));
 drop policy if exists "appv3_mundial_lideres_leitura" on "public"."appv3_mundial_lideres";
 create policy "appv3_mundial_lideres_leitura" on "public"."appv3_mundial_lideres" as permissive for select to "anon", "authenticated" using (ativo);
 drop policy if exists "appv3_mundial_recursos_leitura" on "public"."appv3_mundial_recursos";
 create policy "appv3_mundial_recursos_leitura" on "public"."appv3_mundial_recursos" as permissive for select to "anon", "authenticated" using (ativo);
+drop policy if exists "appv3_noticias_campo" on "public"."appv3_noticias";
+create policy "appv3_noticias_campo" on "public"."appv3_noticias" as permissive for select to "authenticated" using ((publicado AND ((escopo)::text = 'CAMPO'::text) AND (campo_id = appv3_meu_campo_id())));
 drop policy if exists "appv3_noticias_leitura" on "public"."appv3_noticias";
-create policy "appv3_noticias_leitura" on "public"."appv3_noticias" as permissive for select to "anon", "authenticated" using (publicado);
+create policy "appv3_noticias_leitura" on "public"."appv3_noticias" as permissive for select to "anon", "authenticated" using ((publicado AND ((escopo)::text = 'MUNDIAL'::text)));
 drop policy if exists "appv3_notificacao_leituras_dono" on "public"."appv3_notificacao_leituras";
 create policy "appv3_notificacao_leituras_dono" on "public"."appv3_notificacao_leituras" as permissive for all to "authenticated" using ((perfil_id = appv3_meu_perfil_id())) with check ((perfil_id = appv3_meu_perfil_id()));
 drop policy if exists "appv3_notificacoes_leitura" on "public"."appv3_notificacoes";
 create policy "appv3_notificacoes_leitura" on "public"."appv3_notificacoes" as permissive for select to "authenticated" using (((campo_id = appv3_meu_campo_id()) AND ((perfil_id IS NULL) OR (perfil_id = appv3_meu_perfil_id()))));
-drop policy if exists "appv3_pao_diario_leitura" on "public"."appv3_pao_diario";
-create policy "appv3_pao_diario_leitura" on "public"."appv3_pao_diario" as permissive for select to "anon", "authenticated" using (publicado);
+drop policy if exists "appv3_pao_diario_campo" on "public"."appv3_pao_diario";
+create policy "appv3_pao_diario_campo" on "public"."appv3_pao_diario" as permissive for select to "authenticated" using ((publicado AND (appv3_meu_campo_id() IS NOT NULL) AND ((campo_id IS NULL) OR (campo_id = appv3_meu_campo_id()))));
 drop policy if exists "appv3_pedido_itens_dono" on "public"."appv3_pedido_itens";
 create policy "appv3_pedido_itens_dono" on "public"."appv3_pedido_itens" as permissive for select to "authenticated" using ((EXISTS ( SELECT 1
    FROM appv3_pedidos p
@@ -677,15 +684,21 @@ create policy "appv3_pedido_itens_dono" on "public"."appv3_pedido_itens" as perm
 drop policy if exists "appv3_pedidos_dono" on "public"."appv3_pedidos";
 create policy "appv3_pedidos_dono" on "public"."appv3_pedidos" as permissive for all to "authenticated" using ((perfil_id = appv3_meu_perfil_id())) with check ((perfil_id = appv3_meu_perfil_id()));
 drop policy if exists "appv3_perfis_dono" on "public"."appv3_perfis";
-create policy "appv3_perfis_dono" on "public"."appv3_perfis" as permissive for all to "authenticated" using ((auth_user_id = auth.uid())) with check ((auth_user_id = auth.uid()));
+create policy "appv3_perfis_dono" on "public"."appv3_perfis" as permissive for all to "authenticated" using ((id = appv3_meu_perfil_id())) with check ((id = appv3_meu_perfil_id()));
+drop policy if exists "appv3_pix_config_campo" on "public"."appv3_pix_config";
+create policy "appv3_pix_config_campo" on "public"."appv3_pix_config" as permissive for select to "authenticated" using ((ativo AND ((escopo)::text = 'CAMPO'::text) AND (campo_id = appv3_meu_campo_id())));
 drop policy if exists "appv3_pix_config_leitura" on "public"."appv3_pix_config";
-create policy "appv3_pix_config_leitura" on "public"."appv3_pix_config" as permissive for select to "anon", "authenticated" using (ativo);
+create policy "appv3_pix_config_leitura" on "public"."appv3_pix_config" as permissive for select to "anon", "authenticated" using ((ativo AND ((escopo)::text = 'MUNDIAL'::text)));
 drop policy if exists "appv3_produto_cores_leitura" on "public"."appv3_produto_cores";
-create policy "appv3_produto_cores_leitura" on "public"."appv3_produto_cores" as permissive for select to "anon", "authenticated" using (true);
+create policy "appv3_produto_cores_leitura" on "public"."appv3_produto_cores" as permissive for select to "authenticated" using ((EXISTS ( SELECT 1
+   FROM appv3_produtos p
+  WHERE (p.id = appv3_produto_cores.produto_id))));
 drop policy if exists "appv3_produto_imagens_leitura" on "public"."appv3_produto_imagens";
-create policy "appv3_produto_imagens_leitura" on "public"."appv3_produto_imagens" as permissive for select to "anon", "authenticated" using (true);
-drop policy if exists "appv3_produtos_leitura" on "public"."appv3_produtos";
-create policy "appv3_produtos_leitura" on "public"."appv3_produtos" as permissive for select to "anon", "authenticated" using (ativo);
+create policy "appv3_produto_imagens_leitura" on "public"."appv3_produto_imagens" as permissive for select to "authenticated" using ((EXISTS ( SELECT 1
+   FROM appv3_produtos p
+  WHERE (p.id = appv3_produto_imagens.produto_id))));
+drop policy if exists "appv3_produtos_campo" on "public"."appv3_produtos";
+create policy "appv3_produtos_campo" on "public"."appv3_produtos" as permissive for select to "authenticated" using ((ativo AND (campo_id = appv3_meu_campo_id())));
 drop policy if exists "appv3_reembolsos_dono" on "public"."appv3_reembolsos";
 create policy "appv3_reembolsos_dono" on "public"."appv3_reembolsos" as permissive for all to "authenticated" using ((perfil_id = appv3_meu_perfil_id())) with check ((perfil_id = appv3_meu_perfil_id()));
 drop policy if exists "appv3_seguidores_apagar" on "public"."appv3_seguidores";
@@ -701,7 +714,7 @@ create policy "appv3_seguidores_leitura" on "public"."appv3_seguidores" as permi
 drop policy if exists "appv3_solicitacoes_dono" on "public"."appv3_solicitacoes";
 create policy "appv3_solicitacoes_dono" on "public"."appv3_solicitacoes" as permissive for all to "authenticated" using ((perfil_id = appv3_meu_perfil_id())) with check ((perfil_id = appv3_meu_perfil_id()));
 drop policy if exists "appv3_solicitacoes_status_inicial" on "public"."appv3_solicitacoes";
-create policy "appv3_solicitacoes_status_inicial" on "public"."appv3_solicitacoes" as restrictive for insert to "authenticated" with check (((status)::text = ANY ((ARRAY['EM_ANALISE'::character varying, 'AGUARDANDO_LINK'::character varying])::text[])));
+create policy "appv3_solicitacoes_status_inicial" on "public"."appv3_solicitacoes" as restrictive for insert to "authenticated" with check (((status)::text = ANY (ARRAY[('EM_ANALISE'::character varying)::text, ('AGUARDANDO_LINK'::character varying)::text])));
 drop policy if exists "appv3_status_dono" on "public"."appv3_status";
 create policy "appv3_status_dono" on "public"."appv3_status" as permissive for all to "authenticated" using ((perfil_id = appv3_meu_perfil_id())) with check ((perfil_id = appv3_meu_perfil_id()));
 drop policy if exists "appv3_status_leitura" on "public"."appv3_status";

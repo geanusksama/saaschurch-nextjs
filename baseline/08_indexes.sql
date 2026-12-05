@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-03T12:22:38.250Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-05T00:52:43.998Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline 1cfa4027bf46ec50
+-- Baseline 9662c7a384d15bf3
 
 -- Indexes (exceto os criados por constraints)
 CREATE INDEX IF NOT EXISTS app_events_campo_id_status_idx ON public.app_events USING btree (campo_id, status);
@@ -45,6 +45,7 @@ CREATE INDEX IF NOT EXISTS appv3_pedidos_campo_data_idx ON public.appv3_pedidos 
 CREATE INDEX IF NOT EXISTS appv3_pedidos_campo_idx ON public.appv3_pedidos USING btree (campo_id, status);
 CREATE INDEX IF NOT EXISTS appv3_pedidos_origem_idx ON public.appv3_pedidos USING btree (campo_id, origem, criado_em);
 CREATE INDEX IF NOT EXISTS appv3_pedidos_perfil_idx ON public.appv3_pedidos USING btree (perfil_id, criado_em);
+CREATE INDEX IF NOT EXISTS appv3_perfis_acesso_idx ON public.appv3_perfis USING btree (campo_id, acesso);
 CREATE INDEX IF NOT EXISTS appv3_perfis_campo_data_idx ON public.appv3_perfis USING btree (campo_id, criado_em DESC);
 CREATE INDEX IF NOT EXISTS appv3_perfis_campo_idx ON public.appv3_perfis USING btree (campo_id);
 CREATE INDEX IF NOT EXISTS appv3_perfis_church_idx ON public.appv3_perfis USING btree (church_id);
@@ -62,6 +63,8 @@ CREATE INDEX IF NOT EXISTS appv3_seguidores_seguido_idx ON public.appv3_seguidor
 CREATE INDEX IF NOT EXISTS appv3_solicitacoes_campo_data_idx ON public.appv3_solicitacoes USING btree (campo_id, criado_em DESC);
 CREATE INDEX IF NOT EXISTS appv3_solicitacoes_campo_idx ON public.appv3_solicitacoes USING btree (campo_id, status);
 CREATE INDEX IF NOT EXISTS appv3_solicitacoes_perfil_idx ON public.appv3_solicitacoes USING btree (perfil_id, criado_em);
+CREATE INDEX IF NOT EXISTS appv3_tentativas_vinculo_ip_idx ON public.appv3_tentativas_vinculo USING btree (ip, criado_em);
+CREATE INDEX IF NOT EXISTS appv3_tentativas_vinculo_membro_idx ON public.appv3_tentativas_vinculo USING btree (member_id, criado_em);
 CREATE INDEX IF NOT EXISTS appv3_tentativas_vinculo_user_idx ON public.appv3_tentativas_vinculo USING btree (auth_user_id, criado_em);
 CREATE UNIQUE INDEX IF NOT EXISTS asaas_assinaturas_asaas_subscription_id_key ON public.asaas_assinaturas USING btree (asaas_subscription_id);
 CREATE INDEX IF NOT EXISTS asaas_assinaturas_campo_created_idx ON public.asaas_assinaturas USING btree (campo_id, created_at);
@@ -217,7 +220,7 @@ CREATE INDEX IF NOT EXISTS extrato_itens_importacao_id_idx ON public.extrato_ite
 CREATE UNIQUE INDEX IF NOT EXISTS extrato_itens_livro_caixa_id_key ON public.extrato_itens USING btree (livro_caixa_id) WHERE (livro_caixa_id IS NOT NULL);
 CREATE INDEX IF NOT EXISTS face_enrollment_jobs_batch_idx ON public.face_enrollment_jobs USING btree (batch_id);
 CREATE INDEX IF NOT EXISTS face_enrollment_jobs_member_idx ON public.face_enrollment_jobs USING btree (member_id, created_at DESC);
-CREATE INDEX IF NOT EXISTS face_enrollment_jobs_pending_idx ON public.face_enrollment_jobs USING btree (device_id, status) WHERE ((status)::text = ANY ((ARRAY['pending'::character varying, 'needs_approval'::character varying])::text[]));
+CREATE INDEX IF NOT EXISTS face_enrollment_jobs_pending_idx ON public.face_enrollment_jobs USING btree (device_id, status) WHERE ((status)::text = ANY (ARRAY[('pending'::character varying)::text, ('needs_approval'::character varying)::text]));
 CREATE INDEX IF NOT EXISTS face_enrollment_signals_device_idx ON public.face_enrollment_signals USING btree (device_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS face_presencas_horario_idx ON public.face_presencas USING btree (horario);
 CREATE INDEX IF NOT EXISTS face_presencas_nome_upper_idx ON public.face_presencas USING btree (upper(TRIM(BOTH FROM nome)));

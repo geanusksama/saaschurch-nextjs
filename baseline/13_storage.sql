@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-03T12:22:38.251Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-05T00:52:44.000Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline 1cfa4027bf46ec50
+-- Baseline 9662c7a384d15bf3
 
 -- Storage: buckets e policies
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)

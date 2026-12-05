@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-03T12:22:38.247Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-05T00:52:43.996Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline 1cfa4027bf46ec50
+-- Baseline 9662c7a384d15bf3
 
 -- NOT NULL das colunas sem default.
 -- Falha esperada quando a tabela ja tem linhas com valor nulo:
@@ -170,6 +170,7 @@ alter table "public"."appv3_cartoes" alter column "gateway_token" set not null;
 alter table "public"."appv3_categorias" alter column "campo_id" set not null;
 alter table "public"."appv3_categorias" alter column "tipo" set not null;
 alter table "public"."appv3_categorias" alter column "nome" set not null;
+alter table "public"."appv3_codigos_usados" alter column "hash" set not null;
 alter table "public"."appv3_contribuicoes" alter column "perfil_id" set not null;
 alter table "public"."appv3_contribuicoes" alter column "campo_id" set not null;
 alter table "public"."appv3_contribuicoes" alter column "tipo" set not null;
@@ -259,7 +260,6 @@ alter table "public"."appv3_solicitacoes" alter column "perfil_id" set not null;
 alter table "public"."appv3_solicitacoes" alter column "tipo" set not null;
 alter table "public"."appv3_status" alter column "perfil_id" set not null;
 alter table "public"."appv3_status" alter column "texto" set not null;
-alter table "public"."appv3_tentativas_vinculo" alter column "auth_user_id" set not null;
 alter table "public"."asaas_assinaturas" alter column "config_id" set not null;
 alter table "public"."asaas_assinaturas" alter column "campo_id" set not null;
 alter table "public"."asaas_assinaturas" alter column "asaas_subscription_id" set not null;

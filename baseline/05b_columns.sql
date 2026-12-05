@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-03T12:22:38.244Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-05T00:52:43.994Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline 1cfa4027bf46ec50
+-- Baseline 9662c7a384d15bf3
 
 -- Colunas: acrescenta o que faltar em tabelas ja existentes
 
@@ -558,6 +558,8 @@ alter table "public"."appv3_categorias" add column if not exists "ministry_id" u
 alter table "public"."appv3_categorias" add column if not exists "ordem" integer default 0 not null;
 alter table "public"."appv3_categorias" add column if not exists "ativo" boolean default true not null;
 alter table "public"."appv3_categorias" add column if not exists "criado_em" timestamp with time zone default now() not null;
+alter table "public"."appv3_codigos_usados" add column if not exists "hash" text;
+alter table "public"."appv3_codigos_usados" add column if not exists "usado_em" timestamp with time zone default now() not null;
 alter table "public"."appv3_contribuicoes" add column if not exists "id" uuid default gen_random_uuid() not null;
 alter table "public"."appv3_contribuicoes" add column if not exists "perfil_id" uuid;
 alter table "public"."appv3_contribuicoes" add column if not exists "campo_id" uuid;
@@ -838,6 +840,10 @@ alter table "public"."appv3_perfis" add column if not exists "vinculado_em" time
 alter table "public"."appv3_perfis" add column if not exists "criado_em" timestamp with time zone default now() not null;
 alter table "public"."appv3_perfis" add column if not exists "atualizado_em" timestamp with time zone default now() not null;
 alter table "public"."appv3_perfis" add column if not exists "excluido_em" timestamp with time zone;
+alter table "public"."appv3_perfis" add column if not exists "acesso" text default 'PENDENTE'::text not null;
+alter table "public"."appv3_perfis" add column if not exists "acesso_por" uuid;
+alter table "public"."appv3_perfis" add column if not exists "acesso_em" timestamp with time zone;
+alter table "public"."appv3_perfis" add column if not exists "acesso_motivo" text;
 alter table "public"."appv3_pix_config" add column if not exists "id" uuid default gen_random_uuid() not null;
 alter table "public"."appv3_pix_config" add column if not exists "escopo" character varying(10) default 'CAMPO'::character varying not null;
 alter table "public"."appv3_pix_config" add column if not exists "mundial_id" uuid;
@@ -908,6 +914,8 @@ alter table "public"."appv3_tentativas_vinculo" add column if not exists "id" uu
 alter table "public"."appv3_tentativas_vinculo" add column if not exists "auth_user_id" uuid;
 alter table "public"."appv3_tentativas_vinculo" add column if not exists "sucesso" boolean default false not null;
 alter table "public"."appv3_tentativas_vinculo" add column if not exists "criado_em" timestamp with time zone default now() not null;
+alter table "public"."appv3_tentativas_vinculo" add column if not exists "member_id" uuid;
+alter table "public"."appv3_tentativas_vinculo" add column if not exists "ip" text;
 alter table "public"."asaas_assinaturas" add column if not exists "id" uuid default gen_random_uuid() not null;
 alter table "public"."asaas_assinaturas" add column if not exists "config_id" uuid;
 alter table "public"."asaas_assinaturas" add column if not exists "campo_id" uuid;

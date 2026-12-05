@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-03T12:22:38.243Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-05T00:52:43.993Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline 1cfa4027bf46ec50
+-- Baseline 9662c7a384d15bf3
 
 -- Tabelas (colunas, defaults, not null, identity, generated)
 
@@ -696,6 +696,11 @@ create table if not exists "public"."appv3_categorias" (
   "criado_em" timestamp with time zone default now() not null
 );
 
+create table if not exists "public"."appv3_codigos_usados" (
+  "hash" text not null,
+  "usado_em" timestamp with time zone default now() not null
+);
+
 create table if not exists "public"."appv3_contribuicoes" (
   "id" uuid default gen_random_uuid() not null,
   "perfil_id" uuid not null,
@@ -1051,7 +1056,11 @@ create table if not exists "public"."appv3_perfis" (
   "vinculado_em" timestamp with time zone,
   "criado_em" timestamp with time zone default now() not null,
   "atualizado_em" timestamp with time zone default now() not null,
-  "excluido_em" timestamp with time zone
+  "excluido_em" timestamp with time zone,
+  "acesso" text default 'PENDENTE'::text not null,
+  "acesso_por" uuid,
+  "acesso_em" timestamp with time zone,
+  "acesso_motivo" text
 );
 
 create table if not exists "public"."appv3_pix_config" (
@@ -1146,9 +1155,11 @@ create table if not exists "public"."appv3_status" (
 
 create table if not exists "public"."appv3_tentativas_vinculo" (
   "id" uuid default gen_random_uuid() not null,
-  "auth_user_id" uuid not null,
+  "auth_user_id" uuid,
   "sucesso" boolean default false not null,
-  "criado_em" timestamp with time zone default now() not null
+  "criado_em" timestamp with time zone default now() not null,
+  "member_id" uuid,
+  "ip" text
 );
 
 create table if not exists "public"."asaas_assinaturas" (
@@ -5769,12 +5780,12 @@ create table if not exists "public"."zonas" (
 );
 
 -- Ownership de sequences (serial)
+alter sequence "public"."appv3_pedidos_numero_seq" owned by "public"."appv3_pedidos"."numero";
+alter sequence "public"."appv3_solicitacoes_protocolo_seq" owned by "public"."appv3_solicitacoes"."protocolo";
+alter sequence "public"."kan_columns_id_seq" owned by "public"."kan_columns"."id";
+alter sequence "public"."kan_matrix_rules_id_seq" owned by "public"."kan_matrix_rules"."id";
+alter sequence "public"."kan_pipelines_id_seq" owned by "public"."kan_pipelines"."id";
+alter sequence "public"."kan_stages_id_seq" owned by "public"."kan_stages"."id";
 alter sequence "public"."tbcarteirinha_id_seq" owned by "public"."tbcarteirinha"."id";
 alter sequence "public"."tbcredencial_id_seq" owned by "public"."tbcredencial"."id";
-alter sequence "public"."appv3_solicitacoes_protocolo_seq" owned by "public"."appv3_solicitacoes"."protocolo";
-alter sequence "public"."kan_matrix_rules_id_seq" owned by "public"."kan_matrix_rules"."id";
-alter sequence "public"."kan_columns_id_seq" owned by "public"."kan_columns"."id";
-alter sequence "public"."kan_stages_id_seq" owned by "public"."kan_stages"."id";
-alter sequence "public"."kan_pipelines_id_seq" owned by "public"."kan_pipelines"."id";
 alter sequence "public"."tbfuncoes_id_seq" owned by "public"."church_function_catalog"."legacy_id";
-alter sequence "public"."appv3_pedidos_numero_seq" owned by "public"."appv3_pedidos"."numero";

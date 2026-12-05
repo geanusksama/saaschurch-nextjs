@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-03T12:22:38.248Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-05T00:52:43.997Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline 1cfa4027bf46ec50
+-- Baseline 9662c7a384d15bf3
 
 -- DEFAULT das colunas em tabelas que ja existem.
 -- Reafirma o default de todas elas: e idempotente e cobre o caso de um
@@ -252,6 +252,7 @@ alter table "public"."appv3_categorias" alter column "id" set default gen_random
 alter table "public"."appv3_categorias" alter column "ordem" set default 0;
 alter table "public"."appv3_categorias" alter column "ativo" set default true;
 alter table "public"."appv3_categorias" alter column "criado_em" set default now();
+alter table "public"."appv3_codigos_usados" alter column "usado_em" set default now();
 alter table "public"."appv3_contribuicoes" alter column "id" set default gen_random_uuid();
 alter table "public"."appv3_contribuicoes" alter column "status" set default 'AGUARDANDO_CONFERENCIA'::character varying;
 alter table "public"."appv3_contribuicoes" alter column "criado_em" set default now();
@@ -353,6 +354,7 @@ alter table "public"."appv3_perfis" alter column "notificacoes" set default true
 alter table "public"."appv3_perfis" alter column "publico" set default true;
 alter table "public"."appv3_perfis" alter column "criado_em" set default now();
 alter table "public"."appv3_perfis" alter column "atualizado_em" set default now();
+alter table "public"."appv3_perfis" alter column "acesso" set default 'PENDENTE'::text;
 alter table "public"."appv3_pix_config" alter column "id" set default gen_random_uuid();
 alter table "public"."appv3_pix_config" alter column "escopo" set default 'CAMPO'::character varying;
 alter table "public"."appv3_pix_config" alter column "cidade" set default 'BRASIL'::character varying;
