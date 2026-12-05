@@ -11,7 +11,8 @@
  * tela em modo compacto.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, ChevronDown, ImagePlus, Info, Loader2, Plus, Lock, Printer, Search, Trash2, X, XCircle } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { AlertTriangle, CheckCircle2, ChevronDown, FilterX, ImagePlus, Info, Loader2, Plus, Lock, Printer, Search, SlidersHorizontal, Trash2, X, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '../../components/app-ui/shared/ConfirmDialog';
 import { usePermissions } from '../../lib/usePermissions';
@@ -32,10 +33,6 @@ type Row = Record<string, any>;
 
 const inputCls =
   'w-full px-3 py-2 border-[1.5px] border-slate-200 dark:border-slate-600 rounded-xl text-sm bg-white dark:bg-slate-700 text-slate-900 dark:text-white outline-none focus:border-slate-900 dark:focus:border-slate-300';
-
-/** Controles da barra de filtros: altura fixa, largura do conteúdo. */
-const filtroCls =
-  'h-11 px-3 border-[1.5px] border-slate-200 dark:border-slate-600 rounded-xl text-sm font-semibold bg-white dark:bg-slate-800 text-slate-900 dark:text-white outline-none focus:border-slate-900 dark:focus:border-slate-300 shrink-0';
 
 /** Visual das telas de consulta (Contas do app, Membros): botões de página e cabeçalho da tabela. */
 const botaoPaginaCls =
@@ -474,11 +471,19 @@ function FiltroSelect({ c, valor, onChange }: { c: CampoDef; valor: string; onCh
   const opcoesCat = useOpcoesRelacao(c, null);
   const opcoes: [string, string][] =
     c.tipo === 'bool' ? [['true', 'Sim'], ['false', 'Não']] : c.tipo === 'categoria' ? opcoesCat : c.opcoes ?? [];
+  // Mesmo visual dos selects da gaveta de Filtros de Membros.
   return (
-    <select value={valor} onChange={(e) => onChange(e.target.value)} className={`${filtroCls} max-w-[190px]`} title={c.rotulo}>
-      <option value="">{c.rotulo}: todos</option>
-      {opcoes.map(([k, r]) => <option key={k} value={k}>{c.tipo === 'bool' ? `${c.rotulo}: ${r}` : r}</option>)}
-    </select>
+      <label className="flex flex-col gap-2.5 text-xs font-bold uppercase tracking-[.06em] text-slate-500 dark:text-slate-400">
+        {c.rotulo}
+        <span className="relative min-w-0">
+          <select value={valor} onChange={(e) => onChange(e.target.value)} title={c.rotulo}
+            className="h-[50px] w-full appearance-none rounded-[14px] border-[1.5px] border-slate-200 bg-white pl-3.5 pr-10 text-[15px] font-medium normal-case tracking-normal text-slate-900 outline-none focus:border-slate-900 dark:border-slate-600 dark:bg-slate-900 dark:text-white">
+            <option value="">Todos</option>
+            {opcoes.map(([k, r]) => <option key={k} value={k}>{r}</option>)}
+          </select>
+          <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+        </span>
+      </label>
   );
 }
 
@@ -554,6 +559,18 @@ export function MobileRecurso({ recurso, paiId = null, compacto = false }: { rec
   const tabela = useTabelaColunas<Row>({ chave: `app-recurso:${recurso}`, colunas: colunasTabela, linhas: dados.linhas });
   const visiveis = colunas.filter((c, i) => i === 0 || tabela.visivel(c.col));
   const linhasVisiveis = tabela.linhas;
+
+  // Layout no padrão de Membros: gaveta de Filtros e botões no cabeçalho da tela
+  // (CabecalhoMobile deixa o espaço #mobile-acoes-cabecalho; sem ele, ficam acima da tabela).
+  const [filtrosAbertos, setFiltrosAbertos] = useState(false);
+  // undefined = ainda não procurado (não desenha nada, para os botões não piscarem acima da tabela);
+  // null = a tela não tem o espaço no cabeçalho (ex.: Loja em Pagamentos), então ficam acima da tabela.
+  const [espacoCabecalho, setEspacoCabecalho] = useState<HTMLElement | null | undefined>(undefined);
+  useEffect(() => {
+    if (compacto) return;
+    const q = requestAnimationFrame(() => setEspacoCabecalho(document.getElementById('mobile-acoes-cabecalho')));
+    return () => cancelAnimationFrame(q);
+  }, [compacto]);
 
   if (!canView(def.permKey)) {
     return <p className="text-sm text-slate-500">Sem acesso a {def.titulo.toLowerCase()}.</p>;
@@ -652,57 +669,86 @@ export function MobileRecurso({ recurso, paiId = null, compacto = false }: { rec
 
   return (
     <div>
-      {/* Busca, filtros, período e botões; em tela estreita quebram linha. */}
-      <div className={`flex items-center gap-2 ${compacto ? 'mb-2' : 'mb-3 flex-wrap'}`}>
-        {compacto ? (
+      {compacto ? (
+        <div className="flex items-center gap-2 mb-2">
           <h3 className="flex-1 text-sm font-bold text-slate-700 dark:text-slate-200">{def.titulo} <span className="text-slate-400 font-normal">({dados.total})</span></h3>
-        ) : (
-          <>
+          {podeCriar && (
+            <Permissao chave="tela_mobile_recursos.mobile_recurso.adicionar" rotulo="Adicionar — Mobile Recurso" herda="tela_mobile_recursos.view">
+              <button onClick={() => setEditando(null)}
+                className="flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white font-bold shrink-0 whitespace-nowrap dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200 rounded-lg px-2.5 py-1 text-xs">
+                <Plus className="w-4 h-4" /> Adicionar
+              </button>
+            </Permissao>
+          )}
+        </div>
+      ) : (
+        <>
+          {/* Imprimir e Novo: no cabeçalho da tela, como em Membros. */}
+          {(() => {
+            const acoes = (
+              <>
+                <button type="button" data-sem-permissao="bloqueado por usePode(PERM_IMPRIMIR): sem a chave aparece com cadeado e avisa" aria-disabled={!podeImprimir} disabled={imprimindo || dados.total === 0} title={podeImprimir ? 'Imprimir' : 'Sem permissão para imprimir'}
+                  onClick={() => { if (!podeImprimir) { toast.error('Sem permissão para imprimir.'); return; } setImpressaoAberta(true); }}
+                  className={`flex h-10 items-center gap-2 whitespace-nowrap rounded-[10px] border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:pointer-events-none disabled:opacity-50 md:px-3.5 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 ${!podeImprimir ? 'opacity-50 cursor-not-allowed' : ''}`}>
+                  {imprimindo ? <Loader2 className="h-4 w-4 animate-spin" /> : !podeImprimir ? <Lock className="h-4 w-4" /> : <Printer className="h-4 w-4" strokeWidth={2} />}
+                  <span className="hidden md:inline">Imprimir</span>
+                </button>
+                {podeCriar && (
+                  <Permissao chave="tela_mobile_recursos.mobile_recurso.adicionar" rotulo="Adicionar — Mobile Recurso" herda="tela_mobile_recursos.view">
+                    <button onClick={() => setEditando(null)}
+                      className="flex h-10 items-center gap-2 whitespace-nowrap rounded-[10px] bg-slate-900 pl-3 pr-3.5 text-sm font-semibold text-white hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200">
+                      <Plus className="h-4 w-4" strokeWidth={2.2} />
+                      <span className="md:hidden">Novo</span>
+                      <span className="hidden md:inline">Novo(a) {def.item}</span>
+                    </button>
+                  </Permissao>
+                )}
+              </>
+            );
+            if (espacoCabecalho === undefined) return null;
+            return espacoCabecalho ? createPortal(acoes, espacoCabecalho) : <div className="mb-3 flex justify-end gap-2">{acoes}</div>;
+          })()}
+
+          {/* Busca + Filtros + Buscar, como em Membros. Os filtros valem na hora, como antes. */}
+          <div className="mb-3 flex min-w-0 gap-2">
             {def.busca?.length ? (
-              <div className="relative min-w-[220px] flex-[1_1_280px]">
+              <div className="relative min-w-0 flex-1">
                 <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-500" strokeWidth={2} />
                 <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar… (Enter)"
                   onKeyDown={(e) => { if (e.key === 'Enter') { setPagina(1); setBuscaAplicada(busca.trim()); } }}
-                  className="h-[52px] w-full rounded-2xl border-[1.5px] border-slate-200 bg-white pl-12 pr-3.5 text-[15px] text-slate-900 outline-none placeholder:text-slate-400 focus:border-slate-900 focus:shadow-[0_0_0_4px_rgba(15,23,42,.08)] dark:border-slate-600 dark:bg-slate-800 dark:text-white dark:focus:border-slate-300" />
+                  className="h-full min-h-[52px] w-full rounded-2xl border-[1.5px] border-slate-200 bg-white pl-12 pr-3.5 text-[15px] text-slate-900 outline-none placeholder:text-slate-400 focus:border-slate-900 focus:shadow-[0_0_0_4px_rgba(15,23,42,.08)] dark:border-slate-600 dark:bg-slate-800 dark:text-white dark:focus:border-slate-300" />
               </div>
-            ) : null}
-            {camposFiltro.map((c) => (
-              <FiltroSelect key={c.col} c={c} valor={filtros[c.col] ?? ''}
-                onChange={(v) => { setPagina(1); setFiltros((f) => ({ ...f, [c.col]: v })); }} />
-            ))}
-            {def.data && (
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 shrink-0">
-                <span>De</span>
-                <input type="date" value={de} onChange={(e) => { setPagina(1); setDe(e.target.value); }} className={filtroCls} />
-                <span>até</span>
-                <input type="date" value={ate} onChange={(e) => { setPagina(1); setAte(e.target.value); }} className={filtroCls} />
-              </div>
-            )}
+            ) : <div className="flex-1" />}
+            {(camposFiltro.length > 0 || def.data) && (() => {
+              const n = Object.values(filtros).filter(Boolean).length + (def.data && (de !== mesIni || ate !== mesFim) ? 1 : 0);
+              return (
+                <button type="button" onClick={() => setFiltrosAbertos(true)} title="Filtros"
+                  className={`flex min-h-[52px] flex-none items-center gap-2 rounded-2xl border-[1.5px] bg-white px-[15px] text-sm font-semibold text-slate-900 hover:border-slate-900 md:px-[18px] dark:bg-slate-800 dark:text-white ${n ? 'border-slate-900 dark:border-slate-300' : 'border-slate-200 dark:border-slate-600'}`}>
+                  <SlidersHorizontal className="h-[19px] w-[19px]" strokeWidth={2} />
+                  <span className="hidden md:inline">Filtros</span>
+                  {n > 0 && (
+                    <span className="grid h-5 min-w-5 place-items-center rounded-full bg-slate-900 px-1.5 text-[11px] font-bold text-white dark:bg-white dark:text-slate-900">{n}</span>
+                  )}
+                </button>
+              );
+            })()}
             {filtrado && (
               <button type="button" onClick={() => { setFiltros({}); setDe(def.data ? mesIni : ''); setAte(def.data ? mesFim : ''); setBusca(''); setBuscaAplicada(''); setPagina(1); }}
-                className="h-11 px-3 rounded-xl text-sm font-semibold text-slate-600 hover:bg-white hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 shrink-0 whitespace-nowrap">
-                Limpar filtros
+                title="Limpar filtros" aria-label="Limpar filtros"
+                className="grid min-h-[52px] w-[52px] flex-none place-items-center rounded-2xl border-[1.5px] border-slate-200 bg-white text-slate-600 hover:border-slate-900 hover:text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:text-white">
+                <FilterX className="h-[19px] w-[19px]" strokeWidth={2} />
               </button>
             )}
-            <div className="flex-1" />
-          </>
-        )}
-        {!compacto && (
-          <button type="button" data-sem-permissao="bloqueado por usePode(PERM_IMPRIMIR): sem a chave aparece com cadeado e avisa" aria-disabled={!podeImprimir} disabled={imprimindo || dados.total === 0} title={podeImprimir ? 'Imprimir' : 'Sem permissão para imprimir'}
-            onClick={() => { if (!podeImprimir) { toast.error('Sem permissão para imprimir.'); return; } setImpressaoAberta(true); }}
-            className={`flex items-center gap-2 h-11 px-3.5 rounded-xl border-[1.5px] border-slate-200 bg-white dark:border-slate-600 dark:bg-slate-800 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:border-slate-900 disabled:opacity-50 shrink-0 whitespace-nowrap ${!podeImprimir ? 'opacity-50 cursor-not-allowed' : ''}`}>
-            {imprimindo ? <Loader2 className="w-4 h-4 animate-spin" /> : !podeImprimir ? <Lock className="w-4 h-4" /> : <Printer className="w-4 h-4" />} Imprimir
-          </button>
-        )}
-        {podeCriar && (
-          <Permissao chave="tela_mobile_recursos.mobile_recurso.adicionar" rotulo="Adicionar — Mobile Recurso" herda="tela_mobile_recursos.view">
-            <button onClick={() => setEditando(null)}
-              className={`flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white font-bold shrink-0 whitespace-nowrap dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200 ${compacto ? 'rounded-lg px-2.5 py-1 text-xs' : 'h-11 rounded-xl px-4 text-sm'}`}>
-              <Plus className="w-4 h-4" /> {compacto ? 'Adicionar' : `Novo(a) ${def.item}`}
-            </button>
-          </Permissao>
-        )}
-      </div>
+            {def.busca?.length ? (
+              <button type="button" onClick={() => { setPagina(1); setBuscaAplicada(busca.trim()); carregar(); }} title="Buscar"
+                className="flex min-h-[52px] flex-none items-center gap-2 rounded-2xl bg-slate-900 px-[15px] text-sm font-bold text-white hover:bg-slate-800 md:px-[18px] dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200">
+                {carregando ? <Loader2 className="h-[19px] w-[19px] animate-spin" /> : <Search className="h-[19px] w-[19px]" strokeWidth={2.2} />}
+                <span className="hidden md:inline">Buscar</span>
+              </button>
+            ) : null}
+          </div>
+        </>
+      )}
 
       {!compacto && def.aviso && (
         <div className="flex items-start gap-2 px-4 py-3 mb-3 rounded-2xl border border-[#e8ecf1] bg-white dark:border-slate-700 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-sm">
@@ -815,6 +861,61 @@ export function MobileRecurso({ recurso, paiId = null, compacto = false }: { rec
         </div>
       )}
       </section>
+
+      {/* Gaveta de Filtros — mesmos filtros de antes (status, tipo, período), no visual de Membros. */}
+      {!compacto && filtrosAbertos && (
+        <div className="fixed inset-0 z-50 flex justify-end">
+          <div className="absolute inset-0 bg-slate-900/40" onClick={() => setFiltrosAbertos(false)} />
+          <aside role="dialog" aria-modal="true" aria-label="Filtros" className="relative flex h-full w-[min(440px,100%)] flex-col bg-white shadow-[-20px_0_50px_-20px_rgba(15,23,42,.35)] dark:bg-slate-800">
+            <div className="flex items-center gap-3.5 border-b border-[#eef2f6] px-[22px] py-5 dark:border-slate-700">
+              <span className="grid h-11 w-11 flex-none place-items-center rounded-[14px] bg-slate-900 text-white dark:bg-white dark:text-slate-900">
+                <SlidersHorizontal className="h-[22px] w-[22px]" strokeWidth={2} />
+              </span>
+              <div className="flex flex-1 flex-col gap-0.5">
+                <span className="text-lg font-extrabold">Filtros</span>
+                <span className="text-[13px] text-slate-500 dark:text-slate-400">Cada escolha já atualiza a lista</span>
+              </div>
+              <button type="button" onClick={() => setFiltrosAbertos(false)} aria-label="Fechar"
+                className="grid h-10 w-10 place-items-center rounded-xl text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700">
+                <X className="h-5 w-5" strokeWidth={2} />
+              </button>
+            </div>
+            <div className="flex min-w-0 flex-1 flex-col gap-6 overflow-y-auto overflow-x-hidden p-[22px]">
+              {camposFiltro.map((c) => (
+                <FiltroSelect key={c.col} c={c} valor={filtros[c.col] ?? ''}
+                  onChange={(v) => { setPagina(1); setFiltros((f) => ({ ...f, [c.col]: v })); }} />
+              ))}
+              {def.data && (
+                <div className="flex flex-col gap-2.5">
+                  <span className="text-xs font-bold tracking-[.06em] text-slate-500 dark:text-slate-400">PERÍODO</span>
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="flex flex-col gap-1 text-xs font-semibold text-slate-500 dark:text-slate-400">De
+                      <input type="date" value={de} onChange={(e) => { setPagina(1); setDe(e.target.value); }}
+                        className="h-[50px] w-full rounded-[14px] border-[1.5px] border-slate-200 bg-white px-3.5 text-[15px] font-medium text-slate-900 outline-none focus:border-slate-900 dark:border-slate-600 dark:bg-slate-900 dark:text-white" />
+                    </label>
+                    <label className="flex flex-col gap-1 text-xs font-semibold text-slate-500 dark:text-slate-400">Até
+                      <input type="date" value={ate} onChange={(e) => { setPagina(1); setAte(e.target.value); }}
+                        className="h-[50px] w-full rounded-[14px] border-[1.5px] border-slate-200 bg-white px-3.5 text-[15px] font-medium text-slate-900 outline-none focus:border-slate-900 dark:border-slate-600 dark:bg-slate-900 dark:text-white" />
+                    </label>
+                  </div>
+                </div>
+              )}
+            </div>
+            <div className="flex gap-2.5 border-t border-[#eef2f6] px-[22px] py-4 dark:border-slate-700">
+              <button type="button"
+                onClick={() => { setFiltros({}); setDe(def.data ? mesIni : ''); setAte(def.data ? mesFim : ''); setBusca(''); setBuscaAplicada(''); setPagina(1); }}
+                className="h-[52px] rounded-[14px] border border-slate-200 bg-white px-[18px] text-[15px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
+                Limpar
+              </button>
+              {/* Os filtros já valem ao escolher (como antes); este botão só fecha a gaveta. */}
+              <button type="button" onClick={() => setFiltrosAbertos(false)}
+                className="flex h-[52px] flex-1 items-center justify-center gap-2 rounded-[14px] bg-slate-900 text-[15px] font-bold text-white hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200">
+                Ver resultados ({dados.total})
+              </button>
+            </div>
+          </aside>
+        </div>
+      )}
 
       {impressaoAberta && (
         <PrintModal

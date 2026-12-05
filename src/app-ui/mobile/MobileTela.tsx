@@ -24,7 +24,11 @@ export function CabecalhoMobile({ titulo, sub }: { titulo: string; sub: string }
           <p className="truncate text-xs text-slate-500 lg:hidden dark:text-slate-400">{sub}</p>
         </div>
       </div>
-      <p className="hidden max-w-md text-right text-xs text-slate-500 lg:block dark:text-slate-400">{sub}</p>
+      <div className="flex min-w-0 items-center gap-3">
+        <p className="hidden max-w-md text-right text-xs text-slate-500 lg:block dark:text-slate-400">{sub}</p>
+        {/* Imprimir e Novo da aba aberta entram aqui (MobileRecurso, por portal), como em Membros. */}
+        <div id="mobile-acoes-cabecalho" className="flex flex-none items-center gap-2" />
+      </div>
     </header>
   );
 }
