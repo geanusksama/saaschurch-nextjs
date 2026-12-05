@@ -356,6 +356,26 @@ usuário. Regra completa: AGENTS.md, regra nº 2.
 
 ---
 
+## 12. Todo objeto de public/app tem que ser do `postgres`
+
+O sistema entra no banco de cada igreja como `postgres`, e o `migrate-self`
+(que roda na subida em Ibirité e Vila Solange, `MIGRATE_ON_BUILD=1 ... && npm start`)
+só consegue alterar o que é dele. Em 04/12/2026 o SQL do app (`appv3_*`) foi
+aplicado como `supabase_admin`; o baseline seguinte falhou com
+`must be owner of table appv3_codigos_usados` e os dois sites ficaram em 502
+(loop de reinício), como já tinha acontecido em 27/11.
+
+- **Proteção instalada nos bancos das igrejas** (Campinas, Ibirité, Vila Solange):
+  event trigger `igreja_dono_postgres` → `manutencao.dono_postgres()`. Tabela,
+  view ou função criada em `public`/`app` por outro usuário passa para o
+  `postgres` na hora. Erro nela vira aviso, nunca trava DDL. O schema
+  `manutencao` fica fora do baseline (que só copia `public` e `app`).
+- **Campo novo**: rodar `scripts/infra/dono-postgres.sql` como `supabase_admin`
+  logo depois de provisionar o banco. O script também devolve ao `postgres` o
+  que estiver com dono errado e testa a proteção (o teste é desfeito).
+- **Site em 502 depois de push**: `docker logs` do app na VPS; se aparecer
+  `must be owner`, rode o mesmo script.
+
 ## Resumo — checklist
 
 - [ ] Migration aditiva e idempotente em `prisma/migrations/`
