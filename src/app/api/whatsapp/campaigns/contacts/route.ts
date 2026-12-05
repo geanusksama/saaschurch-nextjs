@@ -17,6 +17,7 @@ import { diasDeAniversario, hojeEmSaoPaulo, periodoAniversarioValido } from '@/l
  *  - dateFrom, dateTo: data de cadastro (YYYY-MM-DD) — ambos opcionais, sem eles busca sem filtro de data
  *  - type: pipeline → attendance_type; members → status (ativo/visitante/...)
  *  - churchId, regionalId, titleId (título eclesiástico — só members)
+ *  - churchIds: várias igrejas separadas por vírgula (prevalece sobre churchId)
  *  - aniversario: hoje | semana | mes (só members) — só ATIVO, ignora dateFrom/dateTo
  *  - limit (default 200, max 1000)
  *
@@ -103,6 +104,7 @@ export async function GET(req: NextRequest) {
     const dateTo = sp.get('dateTo') ?? undefined
     const type = sp.get('type') ?? ''
     const churchId = sp.get('churchId') ?? undefined
+    const churchIds = (sp.get('churchIds') ?? '').split(',').map(s => s.trim()).filter(Boolean).slice(0, 500)
     const regionalId = sp.get('regionalId') ?? undefined
     const titleId = sp.get('titleId') ?? undefined
     const aniversarioParam = sp.get('aniversario')
@@ -114,7 +116,8 @@ export async function GET(req: NextRequest) {
 
     // ── escopo de igreja/campo (mesma regra do módulo de membros) ────────────
     const churchWhere: Record<string, unknown> = { deletedAt: null }
-    if (churchId) churchWhere.id = churchId
+    if (churchIds.length) churchWhere.id = { in: churchIds }
+    else if (churchId) churchWhere.id = churchId
     else if (regionalId) churchWhere.regionalId = regionalId
 
     if (user.profileType !== 'master') {

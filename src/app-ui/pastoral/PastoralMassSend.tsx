@@ -11,6 +11,7 @@
 
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import {
+  ChevronDown,
   Search,
   Send,
   Loader2,
@@ -252,7 +253,10 @@ export default function PastoralMassSend() {
   const [churches, setChurches] = useState<ChurchOption[]>([]);
   const [titles, setTitles] = useState<TitleOption[]>([]);
   const [regionalId, setRegionalId] = useState('');
-  const [churchId, setChurchId] = useState('');
+  // igrejas marcadas (vazio = todas da regional/campo)
+  const [churchIds, setChurchIds] = useState<Set<string>>(new Set());
+  const [churchDropdownOpen, setChurchDropdownOpen] = useState(false);
+  const churchDropdownRef = useRef<HTMLDivElement>(null);
   const [titleId, setTitleId] = useState('');
   // aniversariantes (só Membros): hoje / semana / mês — o servidor ignora o período de cadastro
   const [aniversario, setAniversario] = useState<'' | 'hoje' | 'semana' | 'mes'>('');
@@ -285,9 +289,28 @@ export default function PastoralMassSend() {
     () => (regionalId ? churches.filter(c => (c.regionalId ?? c.regional?.id) === regionalId) : churches),
     [churches, regionalId]
   );
+  // marcadas que não pertencem mais à regional escolhida saem da seleção
+  const churchIdsValidos = useMemo(
+    () => [...churchIds].filter(id => churchesInRegional.some(c => c.id === id)),
+    [churchIds, churchesInRegional]
+  );
+  const churchIdsChave = churchIdsValidos.join(',');
+  const toggleChurch = (id: string) => {
+    setChurchIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
   useEffect(() => {
-    if (churchId && !churchesInRegional.some(c => c.id === churchId)) setChurchId('');
-  }, [regionalId, churchId, churchesInRegional]);
+    if (!churchDropdownOpen) return;
+    const handle = (e: MouseEvent) => {
+      if (churchDropdownRef.current && !churchDropdownRef.current.contains(e.target as Node)) setChurchDropdownOpen(false);
+    };
+    document.addEventListener('mousedown', handle);
+    return () => document.removeEventListener('mousedown', handle);
+  }, [churchDropdownOpen]);
 
   // resultados + seleção
   const [contacts, setContacts] = useState<MassContact[]>([]);
@@ -373,7 +396,7 @@ export default function PastoralMassSend() {
       if (dateFrom) params.set('dateFrom', dateFrom);
       if (dateTo) params.set('dateTo', dateTo);
       if (regionalId) params.set('regionalId', regionalId);
-      if (churchId) params.set('churchId', churchId);
+      if (churchIdsChave) params.set('churchIds', churchIdsChave);
       if (source === 'members' && titleId) params.set('titleId', titleId);
       if (source === 'members' && aniversario) params.set('aniversario', aniversario);
       // sem lote marcado o servidor considera todos os lotes visíveis
@@ -391,7 +414,7 @@ export default function PastoralMassSend() {
     } finally {
       setLoadingContacts(false);
     }
-  }, [source, q, typeFilter, dateFrom, dateTo, regionalId, churchId, titleId, aniversario, selectedBatches]);
+  }, [source, q, typeFilter, dateFrom, dateTo, regionalId, churchIdsChave, titleId, aniversario, selectedBatches]);
 
   // ── lotes importados, para o filtro de lista ────────────────────────────────
   const loadBatches = useCallback(async () => {
@@ -436,7 +459,7 @@ export default function PastoralMassSend() {
   useEffect(() => {
     if (searched) searchContacts();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dateFrom, dateTo, source, selectedBatches, typeFilter, regionalId, churchId, titleId, aniversario]);
+  }, [dateFrom, dateTo, source, selectedBatches, typeFilter, regionalId, churchIdsChave, titleId, aniversario]);
 
   const toggleContact = (key: string) => {
     setSelected(prev => {
@@ -842,13 +865,38 @@ export default function PastoralMassSend() {
             {regionais.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
           </select>
         </div>
-        <div className="flex flex-col gap-1">
-          <label className="text-xs font-medium text-slate-500">Igreja</label>
-          <select value={churchId} onChange={e => setChurchId(e.target.value)}
-            className="h-9 px-2 rounded-lg border border-slate-200 text-sm bg-white min-w-[160px]">
-            <option value="">Todas{regionalId ? ' desta regional' : ''}</option>
-            {churchesInRegional.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
+        <div className="flex flex-col gap-1" ref={churchDropdownRef}>
+          <label className="text-xs font-medium text-slate-500">Igrejas</label>
+          <div className="relative">
+            <button type="button" onClick={() => setChurchDropdownOpen(o => !o)}
+              className="h-9 px-3 rounded-lg border border-slate-200 text-sm bg-white inline-flex items-center gap-2 min-w-[200px] justify-between">
+              <span className="truncate">
+                {churchIdsValidos.length === 0
+                  ? `Todas${regionalId ? ' desta regional' : ''}`
+                  : churchIdsValidos.length === 1
+                    ? (churchesInRegional.find(c => c.id === churchIdsValidos[0])?.name ?? '1 igreja')
+                    : `${churchIdsValidos.length} igrejas marcadas`}
+              </span>
+              <ChevronDown className="w-4 h-4 text-slate-400 flex-shrink-0" />
+            </button>
+            {churchDropdownOpen && (
+              <div className="absolute z-30 mt-1 w-[320px] max-h-72 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-lg p-1">
+                <button type="button" onClick={() => setChurchIds(new Set())}
+                  className={`w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-slate-50 ${churchIdsValidos.length === 0 ? 'font-semibold text-violet-700' : 'text-slate-600'}`}>
+                  Todas{regionalId ? ' desta regional' : ''}
+                  <span className="block text-[11px] text-slate-400">{churchesInRegional.length} igreja(s)</span>
+                </button>
+                <div className="h-px bg-slate-100 my-1" />
+                {churchesInRegional.map(c => (
+                  <label key={c.id} className="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-slate-50 cursor-pointer">
+                    <input type="checkbox" checked={churchIds.has(c.id)} onChange={() => toggleChurch(c.id)}
+                      className="w-4 h-4 rounded border-slate-300" />
+                    <span className="text-sm text-slate-700 truncate">{c.name}</span>
+                  </label>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
         </>
         )}
