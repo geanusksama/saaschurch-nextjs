@@ -417,6 +417,11 @@ export async function listar(chave: string, ctx: Contexto, sp: URLSearchParams) 
       where[col] = v;
     }
   }
+  // Cartão do Painel Mobile: só o que está esperando alguém, de qualquer data
+  // (a tela não manda período). Um filtro escolhido na mesma coluna prevalece.
+  if (sp.get('pendentes') === '1' && def.pendentes && !sp.get(`f_${def.pendentes.col}`)) {
+    where[def.pendentes.col] = { in: def.pendentes.valores };
+  }
   // Período: dias inteiros no horário de Brasília (UTC-3, sem horário de verão desde 2019).
   if (def.data) {
     const de = sp.get('de'), ate = sp.get('ate');

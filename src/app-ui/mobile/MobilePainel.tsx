@@ -42,10 +42,12 @@ export default function MobilePainel() {
     setAlvo(a);
   };
 
+  // ?pendentes=1: a lista abre só com o que o cartão contou, de qualquer data
+  // (mesma regra de `pendentes` em definicoes.ts que o /api/mobile/resumo usa).
   const cartoes = [
-    { n: r?.solicitacoes, rotulo: 'Solicitações em aberto', to: 'secretaria', icon: FileText, perm: 'mobile_secretaria' },
-    { n: r?.contribuicoes, rotulo: 'Pix de dízimo/oferta para conferir', to: 'tesouraria', icon: Wallet, perm: 'mobile_tesouraria' },
-    { n: r?.pedidos, rotulo: 'Pedidos para conferir ou entregar', to: 'pedidos', icon: ShoppingCart, perm: 'mobile_pedidos' },
+    { n: r?.solicitacoes, rotulo: 'Solicitações em aberto', to: 'secretaria?pendentes=1', icon: FileText, perm: 'mobile_secretaria' },
+    { n: r?.contribuicoes, rotulo: 'Pix de dízimo/oferta para conferir', to: 'tesouraria?pendentes=1', icon: Wallet, perm: 'mobile_tesouraria' },
+    { n: r?.pedidos, rotulo: 'Pedidos para conferir ou entregar', to: 'pedidos?pendentes=1', icon: ShoppingCart, perm: 'mobile_pedidos' },
     { n: r?.reembolsos, rotulo: 'Reembolsos pedidos', to: 'pedidos', icon: RefreshCcw, perm: 'mobile_pedidos' },
     { n: r?.eventos, rotulo: 'Eventos futuros publicados', to: 'eventos', icon: Calendar, perm: 'mobile_eventos' },
     { n: r?.contas, rotulo: 'Contas no app', to: 'contas', icon: Users, perm: 'mobile_membros' },

@@ -12,6 +12,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useSearchParams } from 'react-router';
 import { AlertTriangle, CheckCircle2, ChevronDown, FilterX, ImagePlus, Info, Loader2, Plus, Lock, Printer, Search, SlidersHorizontal, Trash2, X, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '../../components/app-ui/shared/ConfirmDialog';
@@ -318,9 +319,10 @@ interface Execucao {
 }
 
 /**
- * O que a aprovação grava no cadastro (vem do servidor, calculado com o mesmo
- * código que executa). Sem nada a gravar, só orienta: a secretaria faz o
- * trabalho e troca o status, que avisa a pessoa.
+ * "Atender solicitação": conclui, avisa a pessoa no app (com a resposta ou uma
+ * padrão) e, quando o sistema sabe, grava o pedido no cadastro. O que vai ser
+ * gravado vem do servidor, calculado com o mesmo código que executa. Sem nada
+ * a gravar, mostra antes o que a secretaria precisa fazer.
  */
 function PainelExecucao({ ex, podeEditar, executando, onExecutar }: {
   ex: Execucao; podeEditar: boolean; executando: boolean; onExecutar: () => void;
@@ -328,7 +330,7 @@ function PainelExecucao({ ex, podeEditar, executando, onExecutar }: {
   return (
     <div className="rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/60 dark:bg-emerald-900/20 p-4 space-y-3">
       <p className="text-xs font-bold uppercase tracking-wide text-emerald-800 dark:text-emerald-300">
-        {ex.executavel ? 'Ao aprovar, o sistema grava' : 'O que fazer'}
+        {ex.executavel ? 'Ao atender, o sistema grava no cadastro' : 'Antes de atender'}
       </p>
       {ex.mudancas.length > 0 && (
         <ul className="space-y-1.5 text-sm">
@@ -342,16 +344,21 @@ function PainelExecucao({ ex, podeEditar, executando, onExecutar }: {
         </ul>
       )}
       {ex.manual.map((t) => <p key={t} className="text-sm text-slate-600 dark:text-slate-300">{t}</p>)}
-      {ex.executavel && podeEditar && (
-        <Permissao chave="tela_mobile_recursos.mobile_recurso.aprovar_e_executar" rotulo="Aprovar e executar — Mobile Recurso" herda="tela_mobile_recursos.view">
+      {podeEditar && (
+        <Permissao chave="tela_mobile_recursos.mobile_recurso.aprovar_e_executar" rotulo="Atender solicitação — Mobile Recurso" herda="tela_mobile_recursos.view">
           <button onClick={onExecutar} disabled={executando}
             className="flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-sm font-semibold">
             {executando ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
-            Aprovar e executar
+            Atender solicitação
           </button>
         </Permissao>
       )}
-      {ex.executavel && <p className="text-[11px] text-slate-500">Conclui a solicitação e a pessoa recebe o alerta no app. A resposta escrita abaixo vai junto.</p>}
+      <p className="text-[11px] text-slate-500">
+        {ex.executavel
+          ? 'Grava os dados acima, muda o status para Concluída e avisa a pessoa no app.'
+          : 'Muda o status para Concluída e avisa a pessoa no app. Nada é gravado no cadastro: faça antes o que está acima.'}
+        {' '}A resposta para a pessoa vai junto; em branco, vai uma resposta padrão.
+      </p>
     </div>
   );
 }
@@ -399,7 +406,7 @@ function Editor({ def, inicial, paiId, podeEditar, podeExcluir, onFechar, onSalv
     setExecutando(true);
     try {
       const r = await api<Row>(`${def.chave}/${inicial!.id}/executar`, { method: 'POST', body: { resposta: valores.resposta ?? '' } });
-      toast.success('Solicitação aprovada e executada. A pessoa foi avisada no app.');
+      toast.success('Solicitação atendida. A pessoa foi avisada no app.');
       onSalvo(r);
     } catch (e) {
       toast.error((e as Error).message);
@@ -502,9 +509,13 @@ export function MobileRecurso({ recurso, paiId = null, compacto = false }: { rec
   const [filtros, setFiltros] = useState<Record<string, string>>(def.filtroPadrao ?? {});
   // Com data, a lista abre no mês corrente (1º ao último dia).
   const [mesIni, mesFim] = useMemo((): [string, string] => (def.filtroPadrao ? ['', ''] : mesCorrente()), [def]);
-  const [de, setDe] = useState(def.data ? mesIni : '');
-  const [ate, setAte] = useState(def.data ? mesFim : '');
-  const filtrado = Object.values(filtros).some(Boolean) || !!buscaAplicada || (def.data ? de !== mesIni || ate !== mesFim : false);
+  // Vindo de um cartão do Painel Mobile (?pendentes=1): só o que está esperando
+  // alguém, de qualquer data — o mesmo que o cartão contou.
+  const [params] = useSearchParams();
+  const [soPendentes, setSoPendentes] = useState(() => !compacto && !!def.pendentes && params.get('pendentes') === '1');
+  const [de, setDe] = useState(def.data && !soPendentes ? mesIni : '');
+  const [ate, setAte] = useState(def.data && !soPendentes ? mesFim : '');
+  const filtrado = soPendentes || Object.values(filtros).some(Boolean) || !!buscaAplicada || (def.data ? de !== mesIni || ate !== mesFim : false);
   const [tamanho, setTamanho] = useState(25);
   const [versao, setVersao] = useState(0);
   const [erro, setErro] = useState<string | null>(null);
@@ -530,8 +541,9 @@ export function MobileRecurso({ recurso, paiId = null, compacto = false }: { rec
     for (const [k, v] of Object.entries(filtros)) if (v) p.set(`f_${k}`, v);
     if (de) p.set('de', de);
     if (ate) p.set('ate', ate);
+    if (soPendentes) p.set('pendentes', '1');
     return `${recurso}?${p}#${versao}`;
-  }, [recurso, paiId, compacto, pagina, tamanho, buscaAplicada, filtros, de, ate, versao]);
+  }, [recurso, paiId, compacto, pagina, tamanho, buscaAplicada, filtros, de, ate, soPendentes, versao]);
   const [respondida, setRespondida] = useState<string | null>(null);
   const carregando = respondida !== consulta;
   const carregar = useCallback(() => setVersao((v) => v + 1), []);
@@ -733,7 +745,7 @@ export function MobileRecurso({ recurso, paiId = null, compacto = false }: { rec
               );
             })()}
             {filtrado && (
-              <button type="button" onClick={() => { setFiltros({}); setDe(def.data ? mesIni : ''); setAte(def.data ? mesFim : ''); setBusca(''); setBuscaAplicada(''); setPagina(1); }}
+              <button type="button" onClick={() => { setSoPendentes(false); setFiltros({}); setDe(def.data ? mesIni : ''); setAte(def.data ? mesFim : ''); setBusca(''); setBuscaAplicada(''); setPagina(1); }}
                 title="Limpar filtros" aria-label="Limpar filtros"
                 className="grid min-h-[52px] w-[52px] flex-none place-items-center rounded-2xl border-[1.5px] border-slate-200 bg-white text-slate-600 hover:border-slate-900 hover:text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:text-white">
                 <FilterX className="h-[19px] w-[19px]" strokeWidth={2} />
@@ -750,6 +762,16 @@ export function MobileRecurso({ recurso, paiId = null, compacto = false }: { rec
         </>
       )}
 
+      {soPendentes && (
+        <div className="flex flex-wrap items-center gap-2 px-4 py-3 mb-3 rounded-2xl border border-amber-200 bg-amber-50 text-amber-900 text-sm dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+          <Info className="w-4 h-4 flex-shrink-0" />
+          <span className="flex-1">Mostrando só o que está esperando atendimento, de qualquer data.</span>
+          <button type="button" onClick={() => { setSoPendentes(false); setDe(def.data ? mesIni : ''); setAte(def.data ? mesFim : ''); setPagina(1); }}
+            className="rounded-lg border border-amber-300 bg-white px-3 py-1 text-xs font-semibold text-amber-900 hover:border-amber-500 dark:border-amber-700 dark:bg-slate-800 dark:text-amber-200">
+            Ver o mês atual
+          </button>
+        </div>
+      )}
       {!compacto && def.aviso && (
         <div className="flex items-start gap-2 px-4 py-3 mb-3 rounded-2xl border border-[#e8ecf1] bg-white dark:border-slate-700 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-sm">
           <Info className="w-4 h-4 flex-shrink-0 mt-0.5" /> {def.aviso}
@@ -903,7 +925,7 @@ export function MobileRecurso({ recurso, paiId = null, compacto = false }: { rec
             </div>
             <div className="flex gap-2.5 border-t border-[#eef2f6] px-[22px] py-4 dark:border-slate-700">
               <button type="button"
-                onClick={() => { setFiltros({}); setDe(def.data ? mesIni : ''); setAte(def.data ? mesFim : ''); setBusca(''); setBuscaAplicada(''); setPagina(1); }}
+                onClick={() => { setSoPendentes(false); setFiltros({}); setDe(def.data ? mesIni : ''); setAte(def.data ? mesFim : ''); setBusca(''); setBuscaAplicada(''); setPagina(1); }}
                 className="h-[52px] rounded-[14px] border border-slate-200 bg-white px-[18px] text-[15px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
                 Limpar
               </button>

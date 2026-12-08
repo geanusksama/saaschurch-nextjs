@@ -4501,7 +4501,7 @@ export const COMPONENTES_PERMISSAO: DefPermissao[] = [
   },
   {
     "chave": "tela_mobile_recursos.mobile_recurso.aprovar_e_executar",
-    "rotulo": "Aprovar e executar — Mobile Recurso",
+    "rotulo": "Atender solicitação — Mobile Recurso",
     "herda": "tela_mobile_recursos.view",
     "arquivo": "src/app-ui/mobile/MobileRecurso.tsx"
   },

@@ -2,6 +2,16 @@
   "_comoUsar": "Lista exibida na telinha 'Nova versão disponível' (src/components/pwa/ServiceWorkerRegister.tsx). A cada versão, acrescente uma entrada NO TOPO com a data e o que mudou, em linguagem simples para quem usa o sistema. A telinha mostra só a primeira entrada.",
   "versoes": [
     {
+      "data": "2026-12-08",
+      "titulo": "Secretaria do app: botão Atender solicitação",
+      "itens": [
+        "Novo botão Atender solicitação: conclui o pedido, avisa a pessoa no app e, quando dá, já atualiza o cadastro (endereço, telefone, família, GF, ministério, EBD).",
+        "Se a resposta ficar em branco, a pessoa recebe uma resposta padrão de pedido atendido.",
+        "Endereço digitado com o número junto da rua (ex.: Rua X 85, Bairro) agora é entendido e gravado no cadastro.",
+        "Cartões do Painel Mobile (solicitações, Pix para conferir, pedidos) abrem a lista com tudo o que está pendente, de qualquer data."
+      ]
+    },
+    {
       "data": "2026-12-05",
       "titulo": "Comunicação organizada e WhatsApp oficial pronto para usar",
       "itens": [

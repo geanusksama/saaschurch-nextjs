@@ -80,8 +80,14 @@ export interface RecursoDef {
   acoes?: AcaoDef[];
   /** Filtros que a lista já abre aplicados (ex.: acesso = PENDENTE) e sem o período do mês. */
   filtroPadrao?: Record<string, string>;
-  /** Detalhe traz `execucao` (o que "Aprovar e executar" grava) — só solicitações. */
+  /** Detalhe traz `execucao` (o que "Atender solicitação" grava) — só solicitações. */
   execucao?: boolean;
+  /**
+   * O que conta como "esperando alguém" (cartões do Painel Mobile). A contagem
+   * do painel e a lista aberta pelo cartão (`?pendentes=1`, sem o período do
+   * mês) usam esta mesma regra, para os números sempre baterem.
+   */
+  pendentes?: { col: string; valores: string[] };
 }
 
 /**
@@ -171,6 +177,7 @@ export const RECURSOS: Record<string, RecursoDef> = {
     busca: ['tipo', 'descricao'],
     vazio: 'Nenhuma solicitação feita pelo app.',
     execucao: true,
+    pendentes: { col: 'status', valores: ['EM_ANALISE', 'AGUARDANDO_LINK'] },
     campos: [
       { col: 'protocolo', rotulo: 'Protocolo', tipo: 'texto', lista: true, leitura: true },
       { col: 'tipo', rotulo: 'Tipo', tipo: 'texto', lista: true, leitura: true },
@@ -189,6 +196,7 @@ export const RECURSOS: Record<string, RecursoDef> = {
     filtros: ['status', 'tipo'], data: 'criadoEm',
     busca: ['autenticacao', 'descricao'],
     vazio: 'Nenhum dízimo ou oferta registrado pelo app.',
+    pendentes: { col: 'status', valores: ['AGUARDANDO_CONFERENCIA'] },
     campos: [
       { col: 'autenticacao', rotulo: 'Autenticação', tipo: 'texto', lista: true, leitura: true },
       { col: 'tipo', rotulo: 'Tipo', tipo: 'opcoes', opcoes: [['DIZIMO', 'Dízimo'], ['OFERTA', 'Oferta']], lista: true, leitura: true },
@@ -207,6 +215,7 @@ export const RECURSOS: Record<string, RecursoDef> = {
     filtros: ['status'], data: 'criadoEm',
     busca: ['pixTxid'],
     vazio: 'Nenhum pedido feito pelo app.',
+    pendentes: { col: 'status', valores: ['AGUARDANDO_CONFERENCIA', 'PAGO', 'EM_SEPARACAO'] },
     campos: [
       { col: 'numero', rotulo: 'Número', tipo: 'texto', lista: true, leitura: true },
       PESSOA,

@@ -1,8 +1,10 @@
 /**
- * Painel Mobile › Secretaria — "Aprovar e executar" uma solicitação do app.
+ * Painel Mobile › Secretaria — "Atender solicitação" do app.
  *
- * Mudar o status só avisa a pessoa (gatilho appv3_alerta_status). Quando o
- * pedido é algo que o sistema sabe fazer, a aprovação também grava:
+ * Atender conclui a solicitação (status CONCLUIDA), e o gatilho
+ * appv3_alerta_status avisa a pessoa no app com a resposta da secretaria (ou
+ * uma resposta padrão). Quando o pedido é algo que o sistema sabe fazer, o
+ * atendimento também grava, na mesma transação:
  *
  *   Atualização de cadastro → members (nome, nascimento, estado civil, endereço)
  *   Cadastro de família     → member_family_relationships (filho, cônjuge, pai/mãe, irmão)
@@ -12,7 +14,7 @@
  *
  * O resto (carta, certificado, documento, atendimento pastoral, pedido de
  * correção, link de atualização) é trabalho da secretaria: `plano` devolve
- * `manual` explicando o que fazer, e o status continua sendo trocado à mão.
+ * `manual` explicando o que fazer antes; atender então só conclui e avisa.
  *
  * `planejar` e `executar` usam a mesma montagem, então o que a tela mostra
  * como "vai mudar" é exatamente o que é gravado.
@@ -58,12 +60,21 @@ async function membroDa(row: Row) {
 const SEM_MEMBRO = 'A conta do app não está vinculada a um membro (rol). Vincule a pessoa ao cadastro antes de aprovar.';
 
 // ── Atualização de cadastro ──────────────────────────────────────────────────
-/** "Rua X, 123, Bairro" (formato que o app mostra) → colunas do endereço. */
-function partesEndereco(s: string): { addressStreet: string; addressNumber: string | null; addressNeighborhood?: string } | null {
+/**
+ * Endereço digitado no app → colunas do endereço. Aceita "Rua X, 123, Bairro"
+ * (formato que o app mostra), "Rua X, 123" e o número colado no fim da rua:
+ * "Rua X 123, Bairro" e "Rua X 123". A rua precisa de duas palavras ou mais
+ * para o número final não ser confundido com parte do nome ("BR 101").
+ */
+export function partesEndereco(s: string): { addressStreet: string; addressNumber: string; addressNeighborhood?: string } | null {
   const p = s.split(',').map((x) => x.trim()).filter(Boolean);
   const numero = (x: string) => /^(\d+[\w-]*|s\/?n)$/i.test(x);
   if (p.length === 3 && numero(p[1])) return { addressStreet: p[0], addressNumber: p[1], addressNeighborhood: p[2] };
   if (p.length === 2 && numero(p[1])) return { addressStreet: p[0], addressNumber: p[1] };
+  const r = p.length <= 2 ? p[0]?.match(/^(.*\D)\s+(\d+[\w-]*|s\/?n)$/i) : null;
+  if (r && r[1].trim().split(/\s+/).length >= 2) {
+    return { addressStreet: r[1].trim(), addressNumber: r[2], ...(p[1] ? { addressNeighborhood: p[1] } : {}) };
+  }
   return null;
 }
 
@@ -102,11 +113,13 @@ async function cadastro(row: Row): Promise<Montagem> {
         muda(chave, m.maritalStatus, v, { maritalStatus: v.slice(0, 20) });
         break;
       case 'Endereço': {
-        const atual = [m.addressStreet, m.addressNumber].filter(Boolean).join(', ');
-        const atualCompleto = [atual || null, m.addressNeighborhood].filter(Boolean).join(', ') || null;
         const e = partesEndereco(v);
         if (!e) { manual.push(`Endereço "${v}": não deu para separar rua, número e bairro. Ajuste no cadastro do membro.`); break; }
-        muda(chave, atualCompleto, v, e);
+        // Compara e mostra no mesmo formato "Rua, número[, bairro]"; sem bairro no pedido, o bairro fica como está.
+        const comBairro = e.addressNeighborhood !== undefined;
+        const fmt = (rua: string | null, num: string | null, bairro: string | null) =>
+          [rua, num, comBairro ? bairro : null].filter(Boolean).join(', ') || null;
+        muda(chave, fmt(m.addressStreet, m.addressNumber, m.addressNeighborhood), fmt(e.addressStreet, e.addressNumber, e.addressNeighborhood ?? null)!, e);
         break;
       }
       case 'Celular':
@@ -250,33 +263,43 @@ async function montar(row: Row): Promise<Montagem> {
   }
 }
 
-/** O que "Aprovar e executar" faria, para a tela mostrar antes do clique. */
+/** O que "Atender solicitação" faria, para a tela mostrar antes do clique. */
 export async function planejar(row: Row): Promise<PlanoExecucao | null> {
   if (!ABERTOS.includes(row.status)) return null;
   return (await montar(row)).plano;
 }
 
+/** Resposta que vai no alerta quando a secretaria não escreve nenhuma. */
+export function respostaPadrao(plano: PlanoExecucao): string {
+  if (plano.executavel && plano.mudancas.length) {
+    return `Pedido atendido. Atualizamos: ${plano.mudancas.map((x) => `${x.rotulo}: ${x.para}`).join('; ')}.`;
+  }
+  return 'Pedido atendido pela secretaria.';
+}
+
 /**
- * Grava o pedido e conclui a solicitação na mesma transação. A troca de
- * status para CONCLUIDA dispara o alerta no app (gatilho do banco).
+ * Atende a solicitação: grava o pedido (quando o sistema sabe gravar) e
+ * conclui na mesma transação. A troca de status para CONCLUIDA dispara o
+ * alerta no app (gatilho do banco), com a resposta.
  */
 export async function executar(row: Row, resposta: string | null, userId: string | null) {
   if (!ABERTOS.includes(row.status)) throw new ErroMobile('Esta solicitação já foi encerrada.', 409);
   const mt = await montar(row);
-  if (!mt.plano.executavel || !mt.gravar) throw new ErroMobile(mt.plano.manual[0] ?? 'Nada a executar nesta solicitação.', 409);
+  const grava = mt.plano.executavel && mt.gravar ? mt.gravar : null;
+  const texto = resposta?.trim() || respostaPadrao(mt.plano);
 
   await prisma.$transaction(async (tx) => {
     // trava contra dois cliques/duas abas: só conclui quem ainda está aberta
     const r = await tx.appV3Solicitacao.updateMany({
       where: { id: row.id, status: { in: ABERTOS } },
-      data: { status: 'CONCLUIDA', atualizadoEm: new Date(), ...(resposta ? { resposta } : {}) },
+      data: { status: 'CONCLUIDA', atualizadoEm: new Date(), resposta: texto },
     });
     if (r.count === 0) throw new ErroMobile('Esta solicitação já foi encerrada.', 409);
-    await mt.gravar!(tx);
+    if (grava) await grava(tx);
   });
 
-  if (mt.depois) await mt.depois().catch((e) => console.error('[solicitacao] pós-execução', e));
-  if (mt.historico && row.memberId && row.churchId) {
+  if (grava && mt.depois) await mt.depois().catch((e) => console.error('[solicitacao] pós-execução', e));
+  if (grava && mt.historico && row.memberId && row.churchId) {
     await prisma.memberEventHistory.create({
       data: {
         memberId: row.memberId,

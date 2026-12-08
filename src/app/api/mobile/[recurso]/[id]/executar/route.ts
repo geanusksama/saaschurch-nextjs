@@ -5,7 +5,8 @@ import { jsonSemCache, rotaMobile } from '@/lib/mobile/rota';
 import { executar } from '@/lib/mobile/solicitacaoExecucao';
 
 /**
- * Painel Mobile — POST: aprova a solicitação do app E grava o pedido no
+ * Painel Mobile — POST: atende a solicitação do app (conclui, avisa a pessoa
+ * e, quando o sistema sabe, grava o pedido no
  * cadastro (src/lib/mobile/solicitacaoExecucao.ts). Corpo: { resposta? }.
  * Só existe para recursos com `execucao` na definição (solicitações).
  */
