@@ -123,6 +123,7 @@ import GruposUsuarios from "../app-ui/system/GruposUsuarios";
 import MetaOficial from "../app-ui/system/MetaOficial";
 import FieldPasswordAdmin from "../app-ui/system/FieldPasswordAdmin";
 import ContabilidadeAgendamentos from "../app-ui/system/ContabilidadeAgendamentos";
+import DatasComemorativas from "../app-ui/system/DatasComemorativas";
 import {
   ChurchInfo,
   Branding,
@@ -623,6 +624,7 @@ export const router = createBrowserRouter([
       { path: "system/church-info", Component: ChurchInfo },
       { path: "system/branding", Component: Branding },
       { path: "system/home-publica", Component: HomePublica },
+      { path: "system/datas-comemorativas", Component: DatasComemorativas },
       { path: "system/localization", Component: Localization },
       { path: "system/roles", Component: Roles },
       { path: "system/grupos-usuarios", Component: GruposUsuarios },

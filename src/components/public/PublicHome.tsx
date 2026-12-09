@@ -8,6 +8,8 @@ import { MembroProvider } from '../membro/MembroProvider';
 import { PenielRegistrationModal } from './PenielRegistrationModal';
 import { ContabilidadeModal } from './ContabilidadeModal';
 import { apiBase } from '../../lib/apiBase';
+import { useTemasComemorativos } from '../../lib/useTemasComemorativos';
+import { NatalCena } from './NatalCena';
 import { toast } from 'sonner';
 import { ScrollHint } from './ScrollHint';
 import { InstallAppCard } from '../pwa/InstallAppCard';
@@ -247,6 +249,7 @@ export function PublicHome() {
   }, [tinhaPreferenciaDeTema]);
 
   const cfg = home.config;
+  const temas = useTemasComemorativos();
   const sede = home.sede;
   /**
    * A home sempre abre no modo clássico (a tela de antes). O joystick liga o
@@ -1416,7 +1419,8 @@ export function PublicHome() {
       )}
 
       {/* Elegant Biblical Floating Elements Background */}
-      {cfg.showSymbols && <BiblicalFloatingElements isDark={isDark} colors={cfg.symbolColors} />}
+      {/* Datas comemorativas: com o Natal ligado, a cena do nascimento entra no lugar dos símbolos. */}
+      {temas.natal ? <NatalCena isDark={isDark} /> : cfg.showSymbols && <BiblicalFloatingElements isDark={isDark} colors={cfg.symbolColors} />}
 
       {cfg.watermarkUrl && (
         <img src={cfg.watermarkUrl} alt=""

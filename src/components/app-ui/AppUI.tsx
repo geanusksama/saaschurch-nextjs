@@ -115,6 +115,9 @@ import { usePermissions } from '../../lib/usePermissions';
 import { THEME_EVENT_NAME, applyThemeSettings, loadThemeSettings, saveThemeSettings, getRadiusPresetOptions, DEFAULT_THEME_SETTINGS, type ThemeSettings } from '../../lib/themeSettings';
 
 import { apiBase } from '../../lib/apiBase';
+import { useTemasComemorativos } from '../../lib/useTemasComemorativos';
+import { CantoDaLogo, QuedaNaLogo } from './DecoracaoLogo';
+import { temaDaLogo } from '../../lib/datasComemorativas';
 import { supabase } from '../../lib/supabaseClient';
 import { SantanderIcon } from '../ui/SantanderIcon';
 import { MobileAppOverlay } from '../public/MobileAppPreview';
@@ -268,6 +271,7 @@ function getFriendlyScreenName(path: string): string {
   if (p === "/app-ui/system/permissions") return "Funções e Permissões";
   if (p === "/app-ui/system/grupos-usuarios") return "Grupos de Usuários";
   if (p === "/app-ui/system-settings") return "Configurações do Sistema";
+  if (p === "/app-ui/system/datas-comemorativas") return "Datas Comemorativas";
   if (p === "/app-ui/system/campo-senhas") return "Senha dos Campos";
   if (p === "/app-ui/system/audit-log") return "Log de Auditoria";
   if (p === "/app-ui/system/integrations") return "Integrações";
@@ -823,6 +827,8 @@ export function AppUI() {
   const [darkMode, setDarkMode] = useState(() => localStorage.getItem('mrm_theme') === 'dark');
   const [showAppPreview, setShowAppPreview] = useState(false);
   const [branding, setBranding] = useState<ThemeSettings>(() => loadThemeSettings());
+  // Datas comemorativas (Configurações): enfeite de época na logo.
+  const temaLogo = temaDaLogo(useTemasComemorativos());
   const profileRef = useRef<HTMLDivElement>(null);
 
   // ── Mobile detection & sidebar behavior ────────────────────────────
@@ -1577,7 +1583,8 @@ export function AppUI() {
             <div className="px-5 py-5 border-b border-[var(--sl-border)]">
               <div className="flex items-center gap-3">
                 <Link to="/" onClick={() => isMobile && setSidebarOpen(false)} className="flex items-center gap-3 group">
-                  <div className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-[14px] bg-black shadow-[0_10px_24px_-12px_rgba(15,23,42,.6)] ring-1 ring-white/10 group-hover:ring-white/30 transition-all">
+                  <div className="relative">
+                  <div className="relative flex h-11 w-11 items-center justify-center overflow-hidden rounded-[14px] bg-black shadow-[0_10px_24px_-12px_rgba(15,23,42,.6)] ring-1 ring-white/10 group-hover:ring-white/30 transition-all">
                     {/* Sem logo cadastrada, o quadrado fica neutro. A logo da
                         AD Campinas estava fixa aqui e aparecia no sistema de
                         toda igreja que ainda não subiu a sua. */}
@@ -1586,6 +1593,9 @@ export function AppUI() {
                     ) : (
                       <span className="text-[11px] font-extrabold tracking-[.02em] text-white/85">MRM</span>
                     )}
+                    {temaLogo && <QuedaNaLogo tema={temaLogo} />}
+                  </div>
+                  {temaLogo && <CantoDaLogo tema={temaLogo} />}
                   </div>
                   <div>
                     <h1 className="text-[15px] font-extrabold tracking-[-.01em] text-[var(--sl-text)]">MRM</h1>

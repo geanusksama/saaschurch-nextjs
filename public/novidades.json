@@ -3,6 +3,16 @@
   "versoes": [
     {
       "data": "2026-12-08",
+      "titulo": "Datas comemorativas: tema de Natal na home e no sistema",
+      "itens": [
+        "Nova tela em Configurações → Datas Comemorativas: escolha o tema da época (um por vez).",
+        "Natal: a home mostra a cena do nascimento em relances (estrela, anjos, pastores e o menino na manjedoura), com as referências bíblicas.",
+        "Na logo do sistema, cada data ganha um enfeite: neve no Natal, coraçõezinhos no Dia dos Namorados, pétalas no Dia das Mães e outros.",
+        "Datas cadastradas: Ano Novo, Páscoa, Dia das Mães, Dia dos Namorados, Dia do Pastor, Dia dos Pais, Dia das Crianças, Dia da Bíblia e Natal."
+      ]
+    },
+    {
+      "data": "2026-12-08",
       "titulo": "Secretaria do app: botão Atender solicitação",
       "itens": [
         "Novo botão Atender solicitação: conclui o pedido, avisa a pessoa no app e, quando dá, já atualiza o cadastro (endereço, telefone, família, GF, ministério, EBD).",

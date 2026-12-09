@@ -3264,6 +3264,12 @@ export const COMPONENTES_PERMISSAO: DefPermissao[] = [
     "arquivo": "src/components/app-ui/system/ChurchInfo.tsx"
   },
   {
+    "chave": "settings_datas_comemorativas.datas_comemorativas.mostrar_ocultar",
+    "rotulo": "Mostrar/ocultar tema — Datas Comemorativas",
+    "herda": "settings_datas_comemorativas.edit",
+    "arquivo": "src/app-ui/system/DatasComemorativas.tsx"
+  },
+  {
     "chave": "settings_email_config.email_settings.salvar_configuracoes",
     "rotulo": "Salvar Configurações — Email Settings",
     "herda": "settings_email_config.view",
@@ -5275,6 +5281,9 @@ export const ACOES_GENERICAS_EM_USO: Record<string, string[]> = {
   ],
   "santander_sync.create": [
     "src/app-ui/finance/SantanderPage.tsx"
+  ],
+  "settings_datas_comemorativas.edit": [
+    "src/app-ui/system/DatasComemorativas.tsx"
   ],
   "whatsapp_campaigns.create": [
     "src/app-ui/pastoral/PastoralMassSend.tsx",
