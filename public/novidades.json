@@ -3,6 +3,21 @@
   "versoes": [
     {
       "data": "2026-12-10",
+      "titulo": "App: Shorts, YouTube no app, Diário da EBD, galeria e notificações",
+      "itens": [
+        "Mobile → Cultos: mídias do tipo Short (link do YouTube ou do Instagram) e o botão \"Importar do YouTube\", que mostra os últimos vídeos do canal para escolher e publicar. Toda mídia sai com capa (no YouTube, a miniatura do vídeo).",
+        "Mobile → Pão diário → Quem grava pelo app: o pastor escolhe quem pode gravar o pão diário pelo celular (vídeo até 90 s ou áudio até 3 min), que vai na hora para a igreja toda.",
+        "Mobile → Igreja e liderança → Galeria: fotos da tela \"Minha igreja\" do app, com o link do post no Instagram. Ministérios no app mostram o líder e o WhatsApp que recebe o \"Quero participar\".",
+        "Mobile → Avisos e notificações: modelos prontos (convite para o culto, ao vivo, Santa Ceia, EBD, oração, alerta geral) com imagem e link; o aviso chega como notificação no celular.",
+        "Mobile → EBD e jogos: a lista de Lições abre com o trimestre inteiro, e o botão \"Buscar questões novas\" cria questões para Quiz, Verdadeiro ou falso e Forca sem repetir as que já existem.",
+        "Novo item Mobile → Diário da EBD: aprove ou recuse os pedidos de matrícula feitos pelo app, marque presença e falta em cada domingo do trimestre (com a lição do dia), imprima o diário da turma e avise no app os alunos que faltaram.",
+        "Mobile → Eventos → Eventos do ano por planilha: baixe o modelo, preencha o ano inteiro e importe. Antes de gravar aparece a prévia linha por linha, com os erros e os eventos que já estão cadastrados.",
+        "Mobile → Igreja e liderança: foto e biografia do líder; no app, cada ministério aparece com ícone e cor próprios.",
+        "No app, os cultos e shorts do YouTube passam a tocar dentro do próprio app, sem abrir o YouTube."
+      ]
+    },
+    {
+      "data": "2026-12-10",
       "titulo": "Quero ser Membro mostra só os pedidos do seu campo",
       "itens": [
         "Secretaria → Quero ser Membro: a lista passa a trazer apenas os pedidos das igrejas do campo em que você está (antes apareciam pedidos de outros campos)."

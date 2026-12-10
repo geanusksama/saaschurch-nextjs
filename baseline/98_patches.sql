@@ -108,3 +108,34 @@ DO $$ BEGIN
     ALTER TABLE public.appv3_ingressos ALTER COLUMN perfil_id DROP NOT NULL;
   END IF;
 END $$;
+
+-- 2026-12-10 — aba Shorts no app: appv3_midias.tipo passou a aceitar 'SHORT'.
+-- A CHECK antiga ('VIDEO','AUDIO') continua nas igrejas porque o baseline não
+-- afrouxa constraint existente; troca aqui. Migration 20261210120000_appv3_shorts_pao_galeria_avisos.
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'appv3_midias_tipo_check'
+             AND pg_get_constraintdef(oid) NOT LIKE '%SHORT%') THEN
+    ALTER TABLE public.appv3_midias DROP CONSTRAINT appv3_midias_tipo_check;
+    ALTER TABLE public.appv3_midias ADD CONSTRAINT appv3_midias_tipo_check CHECK (tipo IN ('VIDEO', 'AUDIO', 'SHORT'));
+  END IF;
+END $$;
+
+-- 2026-12-10 — avisos do app chegam como notificação pelo Supabase Realtime:
+-- appv3_notificacoes precisa estar na publicação supabase_realtime (o dump do
+-- baseline não leva publicações).
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_publication WHERE pubname = 'supabase_realtime')
+     AND to_regclass('public.appv3_notificacoes') IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'appv3_notificacoes') THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.appv3_notificacoes;
+  END IF;
+END $$;
+
+-- 2026-12-10 — cartões convite: título passou de varchar(120) para varchar(160)
+-- (quebras de linha do cartão). O baseline não alarga coluna existente; vai aqui.
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'appv3_convite_modelos'
+             AND column_name = 'titulo' AND character_maximum_length < 160) THEN
+    ALTER TABLE public.appv3_convite_modelos ALTER COLUMN titulo TYPE varchar(160);
+  END IF;
+END $$;

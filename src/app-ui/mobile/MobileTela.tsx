@@ -8,6 +8,8 @@ import { Link, useParams } from 'react-router';
 import { Smartphone } from 'lucide-react';
 import { RECURSOS, TELAS, type TelaDef } from '../../lib/mobile/definicoes';
 import { MobileRecurso } from './MobileRecurso';
+import { GerarQuestoes, ImportarYoutube, ModelosAviso } from './Extras';
+import { ImportarEventos } from './ImportarEventos';
 import ContasApp from './ContasApp';
 
 /** Cabeçalho das telas Mobile, no padrão das telas de consulta (Contas do app, Membros). */
@@ -63,6 +65,9 @@ export default function MobileTela() {
 
 function Tela({ def }: { def: TelaDef }) {
   const [aba, setAba] = useState(def.recursos[0]);
+  // muda quando uma ferramenta de cima grava (importar, modelo, questões): a lista recarrega
+  const [versao, setVersao] = useState(0);
+  const recarregar = () => setVersao((v) => v + 1);
   return (
     <div className="flex min-h-full flex-col bg-[#f4f6f8] text-slate-900 antialiased dark:bg-slate-900 dark:text-slate-100">
       <CabecalhoMobile titulo={def.titulo} sub={def.sub} />
@@ -75,7 +80,11 @@ function Tela({ def }: { def: TelaDef }) {
         </Link>
       )}
       <Abas abas={def.recursos.map((r) => [r, RECURSOS[r].titulo])} atual={aba} onTrocar={setAba} />
-      {aba && <MobileRecurso key={aba} recurso={aba} />}
+      {aba === 'eventos' && <ImportarEventos onImportou={recarregar} />}
+      {aba === 'midias' && <ImportarYoutube onImportou={recarregar} />}
+      {aba === 'alertas' && <ModelosAviso onEnviou={recarregar} />}
+      {aba === 'jogos' && <GerarQuestoes onSalvou={recarregar} />}
+      {aba && <MobileRecurso key={`${aba}-${versao}`} recurso={aba} />}
       </div>
     </div>
   );

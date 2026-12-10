@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-05T18:11:41.478Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-10T14:25:57.859Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline a8f97ca063142d20
+-- Baseline ccfd6fef1fd0c4cb
 
 -- Tabelas (colunas, defaults, not null, identity, generated)
 
@@ -723,14 +723,23 @@ create table if not exists "public"."appv3_convite_modelos" (
   "id" uuid default gen_random_uuid() not null,
   "campo_id" uuid not null,
   "rotulo" character varying(40) not null,
-  "titulo" character varying(120) not null,
+  "titulo" character varying(160) not null,
   "cor" character varying(9) default '#D4F53C'::character varying not null,
   "dia_semana" smallint not null,
   "hora" character varying(5) not null,
   "local" character varying(255),
   "endereco" text,
   "ordem" integer default 0 not null,
-  "ativo" boolean default true not null
+  "ativo" boolean default true not null,
+  "fundo_url" text,
+  "cor_fundo" character varying(9),
+  "cor_texto" character varying(9),
+  "cor_suave" character varying(9),
+  "fonte_titulo" character varying(60),
+  "titulo_tamanho" smallint default 104 not null,
+  "titulo_peso" smallint default 700 not null,
+  "titulo_linha" numeric(4,2) default 1 not null,
+  "data_fixa" date
 );
 
 create table if not exists "public"."appv3_ebd_licoes" (
@@ -751,6 +760,19 @@ create table if not exists "public"."appv3_ebd_matriculas" (
   "perfil_id" uuid not null,
   "status" character varying(12) default 'SOLICITADA'::character varying not null,
   "criado_em" timestamp with time zone default now() not null
+);
+
+create table if not exists "public"."appv3_ebd_presencas" (
+  "id" uuid default gen_random_uuid() not null,
+  "turma_id" uuid not null,
+  "perfil_id" uuid not null,
+  "data" date not null,
+  "presente" boolean not null,
+  "licao_id" uuid,
+  "registrado_por" uuid,
+  "avisado_em" timestamp with time zone,
+  "criado_em" timestamp with time zone default now() not null,
+  "atualizado_em" timestamp with time zone default now() not null
 );
 
 create table if not exists "public"."appv3_ebd_turmas" (
@@ -808,6 +830,17 @@ create table if not exists "public"."appv3_familiares" (
   "nucleo" character varying(64) not null,
   "eu" boolean default false not null,
   "related_member_id" uuid,
+  "criado_em" timestamp with time zone default now() not null
+);
+
+create table if not exists "public"."appv3_galeria" (
+  "id" uuid default gen_random_uuid() not null,
+  "campo_id" uuid not null,
+  "imagem_url" text not null,
+  "link" text,
+  "legenda" character varying(500),
+  "ordem" integer default 0 not null,
+  "publicado" boolean default true not null,
   "criado_em" timestamp with time zone default now() not null
 );
 
@@ -883,7 +916,9 @@ create table if not exists "public"."appv3_lideranca" (
   "palavra" text,
   "presidente" boolean default false not null,
   "ordem" integer default 0 not null,
-  "ativo" boolean default true not null
+  "ativo" boolean default true not null,
+  "bio" text,
+  "marcos" jsonb default '[]'::jsonb not null
 );
 
 create table if not exists "public"."appv3_loja_destaques" (
@@ -981,6 +1016,15 @@ create table if not exists "public"."appv3_notificacoes" (
   "titulo" character varying(255) not null,
   "corpo" text,
   "link" text,
+  "criado_em" timestamp with time zone default now() not null,
+  "imagem_url" text
+);
+
+create table if not exists "public"."appv3_pao_autores" (
+  "id" uuid default gen_random_uuid() not null,
+  "campo_id" uuid not null,
+  "perfil_id" uuid not null,
+  "ativo" boolean default true not null,
   "criado_em" timestamp with time zone default now() not null
 );
 
@@ -997,7 +1041,10 @@ create table if not exists "public"."appv3_pao_diario" (
   "oracao" text,
   "audio_url" text,
   "publicado" boolean default false not null,
-  "criado_em" timestamp with time zone default now() not null
+  "criado_em" timestamp with time zone default now() not null,
+  "video_url" text,
+  "duracao_seg" integer default 0 not null,
+  "autor_perfil_id" uuid
 );
 
 create table if not exists "public"."appv3_pedido_itens" (

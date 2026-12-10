@@ -1950,6 +1950,36 @@ export const COMPONENTES_PERMISSAO: DefPermissao[] = [
     "arquivo": "src/app-ui/mobile/MobileConfig.tsx"
   },
   {
+    "chave": "mobile_ebd_diario.diario.aprovar_matricula",
+    "rotulo": "Aprovar matrícula — Diário da EBD",
+    "herda": "mobile_ebd_diario.view",
+    "arquivo": "src/app-ui/mobile/DiarioEbd.tsx"
+  },
+  {
+    "chave": "mobile_ebd_diario.diario.avisar_ausentes",
+    "rotulo": "Avisar ausentes no app — Diário da EBD",
+    "herda": "mobile_ebd_diario.view",
+    "arquivo": "src/app-ui/mobile/DiarioEbd.tsx"
+  },
+  {
+    "chave": "mobile_ebd_diario.diario.imprimir",
+    "rotulo": "Imprimir diário — Diário da EBD",
+    "herda": "mobile_ebd_diario.view",
+    "arquivo": "src/app-ui/mobile/DiarioEbd.tsx"
+  },
+  {
+    "chave": "mobile_ebd_diario.diario.marcar_presenca",
+    "rotulo": "Marcar presença — Diário da EBD",
+    "herda": "mobile_ebd_diario.view",
+    "arquivo": "src/app-ui/mobile/DiarioEbd.tsx"
+  },
+  {
+    "chave": "mobile_ebd_diario.diario.recusar_matricula",
+    "rotulo": "Recusar matrícula — Diário da EBD",
+    "herda": "mobile_ebd_diario.view",
+    "arquivo": "src/app-ui/mobile/DiarioEbd.tsx"
+  },
+  {
     "chave": "mobile_painel.painel.dashboard",
     "rotulo": "Dashboard de uso do app",
     "herda": "mobile_painel.view",
@@ -4512,10 +4542,34 @@ export const COMPONENTES_PERMISSAO: DefPermissao[] = [
     "arquivo": "src/app-ui/mobile/MobileRecurso.tsx"
   },
   {
+    "chave": "tela_mobile_recursos.mobile_recurso.enviar_aviso_modelo",
+    "rotulo": "Enviar aviso por modelo — Mobile Recurso",
+    "herda": "tela_mobile_recursos.mobile_recurso.adicionar",
+    "arquivo": "src/app-ui/mobile/Extras.tsx"
+  },
+  {
     "chave": "tela_mobile_recursos.mobile_recurso.excluir",
     "rotulo": "Excluir — Mobile Recurso",
     "herda": "tela_mobile_recursos.view",
     "arquivo": "src/app-ui/mobile/MobileRecurso.tsx"
+  },
+  {
+    "chave": "tela_mobile_recursos.mobile_recurso.gerar_questoes",
+    "rotulo": "Buscar questões novas — Mobile Recurso",
+    "herda": "tela_mobile_recursos.mobile_recurso.adicionar",
+    "arquivo": "src/app-ui/mobile/Extras.tsx"
+  },
+  {
+    "chave": "tela_mobile_recursos.mobile_recurso.importar_eventos",
+    "rotulo": "Importar eventos por planilha — Mobile Recurso",
+    "herda": "tela_mobile_recursos.mobile_recurso.adicionar",
+    "arquivo": "src/app-ui/mobile/ImportarEventos.tsx"
+  },
+  {
+    "chave": "tela_mobile_recursos.mobile_recurso.importar_youtube",
+    "rotulo": "Importar do YouTube — Mobile Recurso",
+    "herda": "tela_mobile_recursos.mobile_recurso.adicionar",
+    "arquivo": "src/app-ui/mobile/Extras.tsx"
   },
   {
     "chave": "tela_mobile_recursos.mobile_recurso.imprimir",

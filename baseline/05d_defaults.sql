@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-05T18:11:41.482Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-10T14:25:57.862Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline a8f97ca063142d20
+-- Baseline ccfd6fef1fd0c4cb
 
 -- DEFAULT das colunas em tabelas que ja existem.
 -- Reafirma o default de todas elas: e idempotente e cobre o caso de um
@@ -260,11 +260,17 @@ alter table "public"."appv3_convite_modelos" alter column "id" set default gen_r
 alter table "public"."appv3_convite_modelos" alter column "cor" set default '#D4F53C'::character varying;
 alter table "public"."appv3_convite_modelos" alter column "ordem" set default 0;
 alter table "public"."appv3_convite_modelos" alter column "ativo" set default true;
+alter table "public"."appv3_convite_modelos" alter column "titulo_tamanho" set default 104;
+alter table "public"."appv3_convite_modelos" alter column "titulo_peso" set default 700;
+alter table "public"."appv3_convite_modelos" alter column "titulo_linha" set default 1;
 alter table "public"."appv3_ebd_licoes" alter column "id" set default gen_random_uuid();
 alter table "public"."appv3_ebd_licoes" alter column "publicado" set default false;
 alter table "public"."appv3_ebd_matriculas" alter column "id" set default gen_random_uuid();
 alter table "public"."appv3_ebd_matriculas" alter column "status" set default 'SOLICITADA'::character varying;
 alter table "public"."appv3_ebd_matriculas" alter column "criado_em" set default now();
+alter table "public"."appv3_ebd_presencas" alter column "id" set default gen_random_uuid();
+alter table "public"."appv3_ebd_presencas" alter column "criado_em" set default now();
+alter table "public"."appv3_ebd_presencas" alter column "atualizado_em" set default now();
 alter table "public"."appv3_ebd_turmas" alter column "id" set default gen_random_uuid();
 alter table "public"."appv3_ebd_turmas" alter column "ordem" set default 0;
 alter table "public"."appv3_ebd_turmas" alter column "ativo" set default true;
@@ -283,6 +289,10 @@ alter table "public"."appv3_eventos" alter column "atualizado_em" set default no
 alter table "public"."appv3_familiares" alter column "id" set default gen_random_uuid();
 alter table "public"."appv3_familiares" alter column "eu" set default false;
 alter table "public"."appv3_familiares" alter column "criado_em" set default now();
+alter table "public"."appv3_galeria" alter column "id" set default gen_random_uuid();
+alter table "public"."appv3_galeria" alter column "ordem" set default 0;
+alter table "public"."appv3_galeria" alter column "publicado" set default true;
+alter table "public"."appv3_galeria" alter column "criado_em" set default now();
 alter table "public"."appv3_igreja_mundial" alter column "id" set default gen_random_uuid();
 alter table "public"."appv3_igreja_mundial" alter column "chave" set default 'padrao'::character varying;
 alter table "public"."appv3_igreja_mundial" alter column "sigla" set default 'AD'::character varying;
@@ -308,6 +318,7 @@ alter table "public"."appv3_lideranca" alter column "id" set default gen_random_
 alter table "public"."appv3_lideranca" alter column "presidente" set default false;
 alter table "public"."appv3_lideranca" alter column "ordem" set default 0;
 alter table "public"."appv3_lideranca" alter column "ativo" set default true;
+alter table "public"."appv3_lideranca" alter column "marcos" set default '[]'::jsonb;
 alter table "public"."appv3_loja_destaques" alter column "id" set default gen_random_uuid();
 alter table "public"."appv3_loja_destaques" alter column "cta" set default 'Ver coleção'::character varying;
 alter table "public"."appv3_loja_destaques" alter column "ativo" set default true;
@@ -336,9 +347,13 @@ alter table "public"."appv3_notificacao_leituras" alter column "lida_em" set def
 alter table "public"."appv3_notificacoes" alter column "id" set default gen_random_uuid();
 alter table "public"."appv3_notificacoes" alter column "tipo" set default 'EVENT'::character varying;
 alter table "public"."appv3_notificacoes" alter column "criado_em" set default now();
+alter table "public"."appv3_pao_autores" alter column "id" set default gen_random_uuid();
+alter table "public"."appv3_pao_autores" alter column "ativo" set default true;
+alter table "public"."appv3_pao_autores" alter column "criado_em" set default now();
 alter table "public"."appv3_pao_diario" alter column "id" set default gen_random_uuid();
 alter table "public"."appv3_pao_diario" alter column "publicado" set default false;
 alter table "public"."appv3_pao_diario" alter column "criado_em" set default now();
+alter table "public"."appv3_pao_diario" alter column "duracao_seg" set default 0;
 alter table "public"."appv3_pedido_itens" alter column "id" set default gen_random_uuid();
 alter table "public"."appv3_pedidos" alter column "id" set default gen_random_uuid();
 alter table "public"."appv3_pedidos" alter column "numero" set default nextval('appv3_pedidos_numero_seq'::regclass);

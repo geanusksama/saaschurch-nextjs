@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-05T18:11:41.477Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-10T14:25:57.858Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline a8f97ca063142d20
+-- Baseline ccfd6fef1fd0c4cb
 
 -- Sequences
 create sequence if not exists "public"."appv3_pedidos_numero_seq" as bigint increment by 1 minvalue 1 maxvalue 9223372036854775807 start with 1 no cycle;

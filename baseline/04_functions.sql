@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-05T18:11:41.477Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-10T14:25:57.858Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline a8f97ca063142d20
+-- Baseline ccfd6fef1fd0c4cb
 
 -- Funcoes e procedures
 set check_function_bodies = false;
@@ -1083,7 +1083,9 @@ begin
     select jsonb_agg(x order by x->>'nome') from (
       select distinct on (lower(mi.name)) jsonb_build_object(
         'id', mi.id, 'nome', mi.name, 'descricao', mi.description, 'cor', mi.color, 'icone', mi.icon,
-        'lider', lm.full_name, 'publico', inf.publico, 'agenda', inf.agenda, 'imagem_url', inf.imagem_url) x
+        'lider', lm.full_name, 'lider_foto', lm.photo_url,
+        'lider_contato', length(regexp_replace(coalesce(nullif(lm.mobile, ''), nullif(lm.phone, ''), mi.phone, ''), '\D', '', 'g')) >= 10,
+        'publico', inf.publico, 'agenda', inf.agenda, 'imagem_url', inf.imagem_url) x
       from public.ministries mi
       left join public.churches c on c.id = mi.church_id
       left join public.regionais r on r.id = c.regional_id
@@ -1124,6 +1126,18 @@ begin
                       where p.mundial_id = m.id and p.escopo = 'MUNDIAL' and p.ativo), '[]'::jsonb)
   );
 end $function$
+;
+
+CREATE OR REPLACE FUNCTION public.appv3_perfil_do_meu_campo(p_perfil uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select exists (select 1 from public.appv3_perfis p
+                  where p.id = p_perfil and p.excluido_em is null
+                    and p.campo_id = public.appv3_meu_campo_id())
+$function$
 ;
 
 CREATE OR REPLACE FUNCTION public.appv3_perfil_publico(p_perfil uuid)

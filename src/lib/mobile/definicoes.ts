@@ -23,7 +23,9 @@ export type TipoCampo =
   /** ministério ativo do campo (tabela ministries do saaschurch) */
   | 'ministerio'
   /** conteúdo de jogo: formulário por jogo que gera o JSON do app (jogoDados.ts) */
-  | 'jogo';
+  | 'jogo'
+  /** conta do app (appv3_perfis) do campo, escolhida por busca de nome */
+  | 'perfil';
 
 export interface CampoDef {
   /** Nome do campo no modelo Prisma (camelCase). */
@@ -124,6 +126,12 @@ const DIAS: [string, string][] = [
 const TIPOS_CHAVE_PIX: [string, string][] = [
   ['EMAIL', 'E-mail'], ['TELEFONE', 'Telefone'], ['CNPJ', 'CNPJ'], ['CPF', 'CPF'], ['ALEATORIA', 'Aleatória'],
 ];
+/** Fontes do título dos cartões convite (as mesmas dos modelos da AD Campinas, todas do Google Fonts). */
+const FONTES_CONVITE: [string, string][] = [
+  'Archivo', 'Alfa Slab One', 'Anton', 'Baloo 2', 'Bitter', 'Bricolage Grotesque', 'Cinzel', 'Cormorant Garamond',
+  'DM Serif Display', 'Fraunces', 'Fredoka', 'Josefin Sans', 'Lora', 'Marcellus', 'Newsreader', 'Playfair Display',
+  'Quicksand', 'Space Grotesk', 'Unbounded', 'Yeseva One',
+].map((f) => [f, f]);
 const FINALIDADES_PIX: [string, string][] = [['DIZIMO', 'Dízimo'], ['OFERTA', 'Oferta'], ['LOJA', 'Loja e ingressos']];
 
 /** Quem fez o pedido/solicitação (vem do perfil do app; só leitura). */
@@ -295,17 +303,18 @@ export const RECURSOS: Record<string, RecursoDef> = {
     campos: NOTICIA_CAMPOS,
   },
   midias: {
-    chave: 'midias', titulo: 'Cultos (vídeos e áudios)', item: 'culto', permKey: 'mobile_midias',
-    filtros: ['tipo', 'publicado'], data: 'publicadoEm',
+    chave: 'midias', titulo: 'Shorts, vídeos e devocionais', item: 'mídia', permKey: 'mobile_midias',
+    filtros: ['tipo', 'publicado'], data: 'publicadoEm', filtroPadrao: {},
     criar: true, excluir: true, busca: ['titulo', 'pregador', 'serie'],
-    vazio: 'Nenhum culto publicado.',
+    aviso: 'Abas do app: Shorts (link do YouTube ou do Instagram), Vídeos (cultos do YouTube — use "Importar do YouTube") e Devocionais (áudio). Toda mídia sai com capa: no YouTube o sistema usa a miniatura do vídeo; no Instagram envie a capa.',
+    vazio: 'Nenhuma mídia publicada.',
     campos: [
-      { col: 'tipo', rotulo: 'Tipo', tipo: 'opcoes', opcoes: [['VIDEO', 'Vídeo'], ['AUDIO', 'Áudio']], obrigatorio: true, lista: true, padrao: 'VIDEO' },
+      { col: 'tipo', rotulo: 'Tipo', tipo: 'opcoes', opcoes: [['SHORT', 'Short'], ['VIDEO', 'Vídeo (culto)'], ['AUDIO', 'Devocional (áudio)']], obrigatorio: true, lista: true, padrao: 'VIDEO' },
       { col: 'titulo', rotulo: 'Título', tipo: 'texto', obrigatorio: true, lista: true },
       { col: 'pregador', rotulo: 'Pregador', tipo: 'texto', lista: true },
       { col: 'serie', rotulo: 'Série', tipo: 'texto' },
-      { col: 'url', rotulo: 'Link do vídeo/áudio', tipo: 'url', obrigatorio: true, ajuda: 'MP4/MP3 toca dentro do app; link do YouTube abre no YouTube.' },
-      { col: 'imagemUrl', rotulo: 'Capa', tipo: 'imagem' },
+      { col: 'url', rotulo: 'Link', tipo: 'url', obrigatorio: true, ajuda: 'Short: link do YouTube (youtube.com/shorts/…) ou do Instagram (instagram.com/reel/…). Vídeo: link do YouTube ou MP4. Devocional: MP3.' },
+      { col: 'imagemUrl', rotulo: 'Capa', tipo: 'imagem', lista: true, ajuda: 'Obrigatória no Instagram. No YouTube, vazio = miniatura do vídeo.' },
       { col: 'duracaoSeg', rotulo: 'Duração (segundos)', tipo: 'numero', padrao: 0 },
       { col: 'descricao', rotulo: 'Descrição', tipo: 'textoLongo' },
       { col: 'publicadoEm', rotulo: 'Data', tipo: 'data', lista: true, padraoDoBanco: true, ajuda: 'Vazio = hoje.' },
@@ -326,7 +335,21 @@ export const RECURSOS: Record<string, RecursoDef> = {
       { col: 'corpo', rotulo: 'Reflexão', tipo: 'textoLongo' },
       { col: 'oracao', rotulo: 'Oração', tipo: 'textoLongo' },
       { col: 'audioUrl', rotulo: 'Link do áudio (opcional)', tipo: 'url', ajuda: 'Sem áudio, o app lê o texto em voz alta.' },
+      { col: 'videoUrl', rotulo: 'Vídeo gravado no app', tipo: 'url', leitura: true },
+      { col: 'autor', rotulo: 'Gravado por', tipo: 'texto', lista: true, leitura: true },
       { col: 'publicado', rotulo: 'Publicado no app', tipo: 'bool', lista: true },
+    ],
+  },
+  'pao-autores': {
+    chave: 'pao-autores', titulo: 'Quem grava pelo app', item: 'autor', permKey: 'mobile_pao_diario',
+    filtros: ['ativo'],
+    criar: true, excluir: true, vazio: 'Ninguém autorizado: só o painel publica o pão diário.',
+    aviso: 'O pastor escolhe quem pode gravar o pão diário pelo próprio app (vídeo de até 90 segundos ou áudio de até 3 minutos). O que a pessoa grava vai na hora para a igreja toda, com aviso no celular.',
+    campos: [
+      { col: 'perfilId', rotulo: 'Pessoa (conta do app)', tipo: 'perfil', obrigatorio: true, ajuda: 'Escolha na lista dos pastores e ministros com conta aprovada no app, ou filtre por nome ou ROL.' },
+      PESSOA,
+      { col: 'criadoEm', rotulo: 'Autorizado em', tipo: 'dataHora', lista: true, leitura: true },
+      { col: 'ativo', rotulo: 'Pode gravar', tipo: 'bool', lista: true, padrao: true },
     ],
   },
   produtos: {
@@ -383,7 +406,8 @@ export const RECURSOS: Record<string, RecursoDef> = {
   },
   'ebd-licoes': {
     chave: 'ebd-licoes', titulo: 'Lições', item: 'lição', permKey: 'mobile_ebd',
-    filtros: ['publicado'], data: 'data',
+    // abre sem o período do mês: o trimestre inteiro (13 domingos) aparece de uma vez
+    filtros: ['publicado'], data: 'data', filtroPadrao: {},
     criar: true, excluir: true, busca: ['titulo', 'trimestre'], vazio: 'Nenhuma lição cadastrada.',
     campos: [
       { col: 'trimestre', rotulo: 'Trimestre', tipo: 'texto', obrigatorio: true, lista: true, ajuda: 'Ex.: "3º trimestre 2026".' },
@@ -461,10 +485,12 @@ export const RECURSOS: Record<string, RecursoDef> = {
     criar: true, excluir: true, vazio: 'Nenhum líder cadastrado.',
     campos: [
       { col: 'nome', rotulo: 'Nome', tipo: 'texto', obrigatorio: true, lista: true },
-      { col: 'cargo', rotulo: 'Cargo', tipo: 'texto', lista: true },
+      { col: 'cargo', rotulo: 'Cargo', tipo: 'texto', lista: true, ajuda: 'Com "Vice" no cargo (ex.: "1º Vice-presidente") aparece na seção Vice-presidentes; os demais em "Pastores da sede". A ordem define a sequência.' },
       { col: 'conjuge', rotulo: 'Cônjuge', tipo: 'texto' },
       { col: 'fotoUrl', rotulo: 'Foto', tipo: 'imagem' },
       { col: 'palavra', rotulo: 'Palavra', tipo: 'textoLongo' },
+      { col: 'bio', rotulo: 'Apresentação', tipo: 'textoLongo', ajuda: 'Texto sobre o pastor/líder que aparece no app abaixo da foto. Separe os parágrafos com uma linha em branco.' },
+      { col: 'marcos', rotulo: 'Trajetória (JSON)', tipo: 'json', padrao: [], ajuda: '[{"rotulo":"2011","texto":"Consagrado a pastor"}]' },
       { col: 'churchId', rotulo: 'Igreja (opcional)', tipo: 'igreja' },
       { col: 'presidente', rotulo: 'Pastor presidente', tipo: 'bool', lista: true },
       { col: 'ordem', rotulo: 'Ordem', tipo: 'numero', padrao: 0 },
@@ -486,23 +512,48 @@ export const RECURSOS: Record<string, RecursoDef> = {
     busca: ['nome'], vazio: 'Nenhum ministério ativo no campo (cadastre em Ministérios).',
     campos: [
       { col: 'nome', rotulo: 'Ministério', tipo: 'texto', lista: true, leitura: true },
+      { col: 'lider', rotulo: 'Líder', tipo: 'texto', lista: true, leitura: true, ajuda: 'Vem do cadastro em Ministérios. Sem líder, o "Quero participar" do app fica só na secretaria.' },
+      { col: 'liderTelefone', rotulo: 'WhatsApp do líder', tipo: 'texto', lista: true, leitura: true, ajuda: 'Celular do cadastro do membro líder (ou do ministério). É para ele que vai o "Quero participar".' },
       { col: 'publico', rotulo: 'Público', tipo: 'texto', lista: true, ajuda: 'Ex.: "Jovens de 18 a 30 anos".' },
       { col: 'agenda', rotulo: 'Agenda', tipo: 'texto', lista: true, ajuda: 'Ex.: "Sábados, 19h30".' },
       { col: 'imagemUrl', rotulo: 'Imagem', tipo: 'imagem' },
     ],
   },
+  galeria: {
+    chave: 'galeria', titulo: 'Galeria', item: 'foto', permKey: 'mobile_comunidade',
+    filtros: ['publicado'],
+    criar: true, excluir: true, busca: ['legenda'], vazio: 'Nenhuma foto na galeria.',
+    aviso: 'Fotos da tela "Minha igreja" do app. Use as mesmas do Instagram: envie a foto e cole o link do post — no app, a foto abre o post no Instagram. O Instagram não libera as fotos para outros sistemas sem a conta comercial conectada à Meta, por isso o cadastro é aqui.',
+    campos: [
+      { col: 'imagemUrl', rotulo: 'Foto', tipo: 'imagem', obrigatorio: true, lista: true },
+      { col: 'legenda', rotulo: 'Legenda', tipo: 'textoLongo', lista: true },
+      { col: 'link', rotulo: 'Link do post no Instagram', tipo: 'url', ajuda: 'Ex.: https://www.instagram.com/p/…' },
+      { col: 'ordem', rotulo: 'Ordem', tipo: 'numero', padrao: 0 },
+      { col: 'publicado', rotulo: 'Aparece no app', tipo: 'bool', lista: true, padrao: true },
+    ],
+  },
   convites: {
     chave: 'convites', titulo: 'Cartões convite', item: 'modelo de convite', permKey: 'mobile_comunidade',
     filtros: ['diaSemana', 'ativo'],
-    criar: true, excluir: true, vazio: 'Nenhum modelo de convite.',
+    criar: true, excluir: true, busca: ['rotulo', 'titulo'], vazio: 'Nenhum modelo de convite.',
+    aviso: 'Cada cartão tem o próprio fundo (imagem sem texto, 1140 x 718 ou 2280 x 1436). O app escreve por cima o título, a data, o endereço e o nome do convidado com as cores e a fonte escolhidas aqui. A prévia mostra como fica.',
     campos: [
-      { col: 'rotulo', rotulo: 'Rótulo', tipo: 'texto', obrigatorio: true, lista: true, ajuda: 'Ex.: "Culto da família".' },
-      { col: 'titulo', rotulo: 'Título', tipo: 'texto', obrigatorio: true, lista: true },
-      { col: 'diaSemana', rotulo: 'Dia', tipo: 'opcoes', opcoes: DIAS, obrigatorio: true, lista: true, padrao: '0' },
+      { col: 'fundoUrl', rotulo: 'Fundo do cartão', tipo: 'imagem', lista: true, ajuda: 'Imagem SEM texto, na proporção 1140 x 718 (ex.: 2280 x 1436). Deixe a metade esquerda livre para o texto.' },
+      { col: 'rotulo', rotulo: 'Nome no app', tipo: 'texto', obrigatorio: true, lista: true, ajuda: 'Aparece no botão de escolha do modelo. Ex.: "Santa Ceia".' },
+      { col: 'cor', rotulo: 'Cor da bolinha no app', tipo: 'cor', lista: true, padrao: '#D4F53C', ajuda: 'A bolinha colorida ao lado do nome, na escolha do modelo.' },
+      { col: 'titulo', rotulo: 'Título do cartão', tipo: 'textoLongo', obrigatorio: true, lista: true, ajuda: 'Quebre a linha onde quiser (ex.: "Santa" e "Ceia" em linhas separadas).' },
+      { col: 'diaSemana', rotulo: 'Dia da semana', tipo: 'opcoes', opcoes: DIAS, obrigatorio: true, lista: true, padrao: '0', ajuda: 'Para culto que se repete toda semana.' },
+      { col: 'dataFixa', rotulo: 'Data fixa (datas comemorativas)', tipo: 'data', lista: true, ajuda: 'Natal, Virada, Dia das Mães…: preenchida, vale no lugar do dia da semana e o cartão some do app depois da data.' },
       { col: 'hora', rotulo: 'Hora (HH:MM)', tipo: 'texto', obrigatorio: true, lista: true, padrao: '19:00' },
       { col: 'local', rotulo: 'Local', tipo: 'texto' },
-      { col: 'endereco', rotulo: 'Endereço', tipo: 'texto' },
-      { col: 'cor', rotulo: 'Cor', tipo: 'cor', padrao: '#D4F53C' },
+      { col: 'endereco', rotulo: 'Endereço (2 linhas)', tipo: 'textoLongo', ajuda: 'Linha 1: rua e número. Linha 2: bairro, cidade · UF. Vazio = endereço da igreja.' },
+      { col: 'corFundo', rotulo: 'Cor de fundo', tipo: 'cor', padrao: '#0B0B0B', ajuda: 'Aparece enquanto a imagem carrega ou se não houver fundo.' },
+      { col: 'corTexto', rotulo: 'Cor do texto', tipo: 'cor', padrao: '#FFFFFF' },
+      { col: 'corSuave', rotulo: 'Cor do texto suave', tipo: 'cor', padrao: '#BDBDC2', ajuda: '"LHE CONVIDAMOS", "CONVIDADO" e a frase da direita.' },
+      { col: 'fonteTitulo', rotulo: 'Fonte do título', tipo: 'opcoes', opcoes: FONTES_CONVITE, padrao: 'Archivo' },
+      { col: 'tituloTamanho', rotulo: 'Tamanho do título (px no cartão 1140)', tipo: 'numero', padrao: 104 },
+      { col: 'tituloPeso', rotulo: 'Peso do título', tipo: 'opcoes', opcoes: [['400', 'Normal'], ['500', 'Médio'], ['600', 'Seminegrito'], ['700', 'Negrito'], ['800', 'Extranegrito']], padrao: '700' },
+      { col: 'tituloLinha', rotulo: 'Entrelinha do título', tipo: 'texto', padrao: '1', ajuda: 'Ex.: 1 (normal), 0,9 (linhas mais juntas).' },
       { col: 'ordem', rotulo: 'Ordem', tipo: 'numero', padrao: 0 },
       { col: 'ativo', rotulo: 'Ativo', tipo: 'bool', lista: true, padrao: true },
     ],
@@ -516,6 +567,8 @@ export const RECURSOS: Record<string, RecursoDef> = {
       { col: 'corpo', rotulo: 'Mensagem', tipo: 'textoLongo', lista: true },
       { col: 'tipo', rotulo: 'Ícone', tipo: 'opcoes', padrao: 'EVENT', lista: true,
         opcoes: [['EVENT', 'Evento'], ['LIVE', 'Ao vivo'], ['GF', 'Grupo familiar'], ['SEC', 'Secretaria']] },
+      { col: 'imagemUrl', rotulo: 'Imagem (opcional)', tipo: 'imagem', ajuda: 'Arte do convite: aparece grande na notificação do celular.' },
+      { col: 'link', rotulo: 'Link (opcional)', tipo: 'url', ajuda: 'Ex.: transmissão ao vivo no YouTube.' },
       { col: 'criadoEm', rotulo: 'Enviado em', tipo: 'dataHora', lista: true, leitura: true },
     ],
   },
@@ -614,12 +667,12 @@ export const TELAS: Record<string, TelaDef> = {
   pedidos: { chave: 'pedidos', titulo: 'Pedidos e ingressos', sub: 'Compras da loja, ingressos e reembolsos.', recursos: ['pedidos', 'ingressos', 'reembolsos'] },
   eventos: { chave: 'eventos', titulo: 'Eventos', sub: 'Agenda do campo no app, com venda de ingressos.', recursos: ['eventos', 'categorias-evento'] },
   noticias: { chave: 'noticias', titulo: 'Notícias', sub: 'Notícias do campo no app.', recursos: ['noticias'] },
-  cultos: { chave: 'cultos', titulo: 'Cultos', sub: 'Vídeos e áudios da aba Cultos.', recursos: ['midias'] },
-  'pao-diario': { chave: 'pao-diario', titulo: 'Pão diário', sub: 'Devocional do dia.', recursos: ['pao-diario'] },
+  cultos: { chave: 'cultos', titulo: 'Cultos', sub: 'Shorts, vídeos (YouTube) e devocionais da aba Cultos.', recursos: ['midias'] },
+  'pao-diario': { chave: 'pao-diario', titulo: 'Pão diário', sub: 'Devocional do dia e quem pode gravar pelo app.', recursos: ['pao-diario', 'pao-autores'] },
   loja: { chave: 'loja', titulo: 'Loja', sub: 'Produtos e destaques da loja do app.', recursos: ['produtos', 'loja-destaques', 'categorias-produto'] },
   ebd: { chave: 'ebd', titulo: 'EBD e jogos', sub: 'Lições, turmas, matrículas e conteúdo dos jogos.', recursos: ['ebd-licoes', 'ebd-turmas', 'jogos'] },
-  comunidade: { chave: 'comunidade', titulo: 'Igreja e liderança', sub: 'Liderança local, página das igrejas, ministérios e convites.', recursos: ['lideranca', 'igrejas-perfil', 'ministerios-info', 'convites'] },
-  alertas: { chave: 'alertas', titulo: 'Avisos', sub: 'Aviso para todas as pessoas do campo no sino do app.', recursos: ['alertas'] },
+  comunidade: { chave: 'comunidade', titulo: 'Igreja e liderança', sub: 'Liderança local, página das igrejas, ministérios e convites.', recursos: ['lideranca', 'igrejas-perfil', 'ministerios-info', 'galeria', 'convites'] },
+  alertas: { chave: 'alertas', titulo: 'Avisos e notificações', sub: 'Notificação no celular e no sino do app para todo o campo.', recursos: ['alertas'] },
   contas: { chave: 'contas', titulo: 'Contas do app', sub: 'Quem criou conta no app deste campo.', recursos: ['perfis'] },
 };
 

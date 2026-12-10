@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-05T18:11:41.485Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-10T14:25:57.866Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline a8f97ca063142d20
+-- Baseline ccfd6fef1fd0c4cb
 
 -- Grants para os roles do Supabase
 grant usage on schema "public" to "anon";
@@ -152,6 +152,9 @@ grant select on table "public"."appv3_ebd_licoes" to "authenticated";
 grant delete, insert, references, select, trigger, truncate, update on table "public"."appv3_ebd_licoes" to "service_role";
 grant delete, insert, select on table "public"."appv3_ebd_matriculas" to "authenticated";
 grant delete, insert, references, select, trigger, truncate, update on table "public"."appv3_ebd_matriculas" to "service_role";
+grant delete, insert, references, select, trigger, truncate, update on table "public"."appv3_ebd_presencas" to "anon";
+grant delete, insert, references, select, trigger, truncate, update on table "public"."appv3_ebd_presencas" to "authenticated";
+grant delete, insert, references, select, trigger, truncate, update on table "public"."appv3_ebd_presencas" to "service_role";
 grant select on table "public"."appv3_ebd_turmas" to "anon";
 grant select on table "public"."appv3_ebd_turmas" to "authenticated";
 grant delete, insert, references, select, trigger, truncate, update on table "public"."appv3_ebd_turmas" to "service_role";
@@ -163,6 +166,9 @@ grant select on table "public"."appv3_eventos" to "authenticated";
 grant delete, insert, references, select, trigger, truncate, update on table "public"."appv3_eventos" to "service_role";
 grant delete, insert, select, update on table "public"."appv3_familiares" to "authenticated";
 grant delete, insert, references, select, trigger, truncate, update on table "public"."appv3_familiares" to "service_role";
+grant delete, insert, references, select, trigger, truncate, update on table "public"."appv3_galeria" to "anon";
+grant delete, insert, references, select, trigger, truncate, update on table "public"."appv3_galeria" to "authenticated";
+grant delete, insert, references, select, trigger, truncate, update on table "public"."appv3_galeria" to "service_role";
 grant select on table "public"."appv3_igreja_mundial" to "anon";
 grant select on table "public"."appv3_igreja_mundial" to "authenticated";
 grant delete, insert, references, select, trigger, truncate, update on table "public"."appv3_igreja_mundial" to "service_role";
@@ -201,6 +207,9 @@ grant insert, select on table "public"."appv3_notificacao_leituras" to "authenti
 grant delete, insert, references, select, trigger, truncate, update on table "public"."appv3_notificacao_leituras" to "service_role";
 grant select on table "public"."appv3_notificacoes" to "authenticated";
 grant delete, insert, references, select, trigger, truncate, update on table "public"."appv3_notificacoes" to "service_role";
+grant delete, insert, references, select, trigger, truncate, update on table "public"."appv3_pao_autores" to "anon";
+grant delete, insert, references, select, trigger, truncate, update on table "public"."appv3_pao_autores" to "authenticated";
+grant delete, insert, references, select, trigger, truncate, update on table "public"."appv3_pao_autores" to "service_role";
 grant select on table "public"."appv3_pao_diario" to "anon";
 grant select on table "public"."appv3_pao_diario" to "authenticated";
 grant delete, insert, references, select, trigger, truncate, update on table "public"."appv3_pao_diario" to "service_role";

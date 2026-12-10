@@ -444,6 +444,7 @@ export const appNavigation: NavigationSection[] = [
       { name: 'Pão diário',          path: '/app-ui/mobile/pao-diario',    icon: Sun,          permKey: 'mobile_pao_diario' },
       { name: 'Loja',                path: '/app-ui/mobile/loja',          icon: Package,      permKey: 'mobile_loja' },
       { name: 'EBD e jogos',         path: '/app-ui/mobile/ebd',           icon: BookOpen,     permKey: 'mobile_ebd' },
+      { name: 'Diário da EBD',       path: '/app-ui/mobile/diario-ebd',    icon: ClipboardCheck, permKey: 'mobile_ebd_diario' },
       { name: 'Igreja e liderança',  path: '/app-ui/mobile/comunidade',    icon: Users,        permKey: 'mobile_comunidade' },
       { name: 'Avisos',              path: '/app-ui/mobile/alertas',       icon: Bell,         permKey: 'mobile_alertas' },
       { name: 'Contas do app',       path: '/app-ui/mobile/contas',        icon: UserPlus,     permKey: 'mobile_membros' },

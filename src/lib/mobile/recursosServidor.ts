@@ -114,7 +114,17 @@ const SERV: Record<string, Serv> = {
   'evento-opcoes': { modelo: 'appV3EventoOpcao', escopo: 'pai', ordem: [{ ordem: 'asc' }, { rotulo: 'asc' }] },
   noticias: { modelo: 'appV3Noticia', escopo: 'campo', fixo: { escopo: 'CAMPO' }, ordem: [{ publicadoEm: 'desc' }] },
   midias: { modelo: 'appV3Midia', escopo: 'campo', ordem: [{ publicadoEm: 'desc' }, { criadoEm: 'desc' }] },
-  'pao-diario': { modelo: 'appV3PaoDiario', escopo: 'campo', ordem: [{ data: 'desc' }] },
+  'pao-diario': {
+    modelo: 'appV3PaoDiario', escopo: 'campo', ordem: [{ data: 'desc' }, { criadoEm: 'desc' }],
+    include: { autor: PESSOA_SEL },
+    mapear: (r) => ({ autor: nomePessoa(r.autor) }),
+  },
+  'pao-autores': {
+    modelo: 'appV3PaoAutor', escopo: 'campo', ordem: [{ criadoEm: 'desc' }],
+    include: { perfil: PESSOA_SEL },
+    mapear: (r) => ({ pessoa: nomePessoa(r.perfil) }),
+  },
+  galeria: { modelo: 'appV3Galeria', escopo: 'campo', ordem: [{ ordem: 'asc' }, { criadoEm: 'desc' }] },
   produtos: { modelo: 'appV3Produto', escopo: 'campo', ordem: [{ ordem: 'asc' }, { nome: 'asc' }] },
   'produto-cores': { modelo: 'appV3ProdutoCor', escopo: 'pai', ordem: [{ ordem: 'asc' }] },
   'produto-imagens': { modelo: 'appV3ProdutoImagem', escopo: 'pai', ordem: [{ ordem: 'asc' }] },
@@ -287,7 +297,46 @@ async function converter(c: CampoDef, v: unknown, ctx: Contexto): Promise<unknow
     }
     case 'jogo':
       return v; // montado em ajustarJogo, que conhece o tipo de jogo
+    case 'perfil': {
+      const id = String(v);
+      const ok = await prisma.appV3Perfil.findFirst({ where: { id, campoId: ctx.campoId, excluidoEm: null, acesso: 'APROVADO' }, select: { id: true } });
+      if (!ok) throw new ErroMobile('Escolha uma conta aprovada deste campo.');
+      return id;
+    }
   }
+}
+
+/** Cartão convite: entrelinha aceita vírgula; hora no formato HH:MM. */
+function ajustarConvite(chave: string, dados: Record<string, unknown>) {
+  if (chave !== 'convites') return;
+  if ('tituloLinha' in dados && dados.tituloLinha != null) {
+    const n = Number(String(dados.tituloLinha).replace(',', '.'));
+    if (!Number.isFinite(n) || n < 0.6 || n > 2) throw new ErroMobile('Entrelinha do título: use um número entre 0,6 e 2.');
+    dados.tituloLinha = n;
+  }
+  if ('hora' in dados && !/^([01]\d|2[0-3]):[0-5]\d$/.test(String(dados.hora ?? ''))) throw new ErroMobile('Hora no formato HH:MM, ex.: 19:30.');
+  if ('tituloTamanho' in dados && (Number(dados.tituloTamanho) < 30 || Number(dados.tituloTamanho) > 200)) throw new ErroMobile('Tamanho do título entre 30 e 200.');
+}
+
+/** Id do vídeo em links do YouTube (watch, youtu.be, shorts, live, embed). */
+export function idYoutube(url: string): string | null {
+  const m = /(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|live\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/.exec(url);
+  return m ? m[1] : null;
+}
+
+/**
+ * Mídia sempre com capa: YouTube sem capa recebe a miniatura oficial do
+ * vídeo; Instagram (que não libera a imagem para outros sistemas) exige o envio.
+ */
+function ajustarMidia(chave: string, dados: Record<string, unknown>, antes?: Row) {
+  if (chave !== 'midias') return;
+  const tipo = String(dados.tipo ?? antes?.tipo ?? '');
+  const url = String(dados.url ?? antes?.url ?? '');
+  const capa = 'imagemUrl' in dados ? dados.imagemUrl : antes?.imagemUrl;
+  if (capa) return;
+  const yt = idYoutube(url);
+  if (yt) { dados.imagemUrl = `https://i.ytimg.com/vi/${yt}/hqdefault.jpg`; return; }
+  if (tipo === 'SHORT' || /instagram\.com/i.test(url)) throw new ErroMobile('Envie a capa: o Instagram não libera a imagem do post para outros sistemas.');
 }
 
 /** Monta o objeto de gravação a partir do corpo, só com campos editáveis. */
@@ -397,6 +446,7 @@ async function resumoPerfis(where: Row) {
 }
 
 export async function listar(chave: string, ctx: Contexto, sp: URLSearchParams) {
+  if (chave === 'pao-autores' && sp.has('buscarPerfil')) return buscarPerfis(ctx, sp.get('buscarPerfil') ?? '');
   if (chave === 'igrejas-perfil') return listarIgrejas(ctx, sp);
   if (chave === 'ministerios-info') return listarMinisterios(ctx, sp);
   const { def, serv } = definicao(chave);
@@ -480,6 +530,12 @@ export async function criar(chave: string, corpo: Record<string, unknown>, ctx: 
   const escopo = await whereEscopo(chave, ctx, paiId);
   const dados = await dadosDoCorpo(def, corpo, ctx, true);
   ajustarJogo(def, dados);
+  ajustarMidia(chave, dados);
+  ajustarConvite(chave, dados);
+  if (chave === 'pao-autores') {
+    const ja = await prisma.appV3PaoAutor.findFirst({ where: { campoId: ctx.campoId, perfilId: String(dados.perfilId) }, select: { id: true } });
+    if (ja) throw new ErroMobile('Esta pessoa já está na lista. Para liberar de novo, marque "Pode gravar" no cadastro dela.');
+  }
   await conferirRelacoes(def, dados, ctx, paiId);
   // o escopo entra por último: o corpo não consegue trocar campo, mundial ou pai
   const row = await db[serv.modelo].create({ data: { ...dados, ...escopo } });
@@ -493,12 +549,16 @@ export async function atualizar(chave: string, id: string, corpo: Record<string,
   const antes = await acharNoEscopo(chave, id, ctx);
   const dados = await dadosDoCorpo(def, corpo, ctx, false);
   ajustarJogo(def, dados, antes.jogo);
+  ajustarMidia(chave, dados, antes);
+  ajustarConvite(chave, dados);
   if (Object.keys(dados).length === 0) return saida(chave, antes);
   await conferirRelacoes(def, dados, ctx, def.pai ? antes[def.pai.col] : null);
 
   const extras = await efeitos(chave, antes, dados);
   const ops = [db[serv!.modelo].update({ where: { id }, data: { ...dados, ...extras.proprio } }), ...extras.ops];
   const [row] = await prisma.$transaction(ops);
+  // Recurso com include (pessoa, igreja…): relê para a resposta não mostrar a relação antiga.
+  if (serv!.include) return saida(chave, await db[serv!.modelo].findUnique({ where: { id }, include: serv!.include }));
   return saida(chave, { ...antes, ...row });
 }
 
@@ -688,7 +748,7 @@ async function listarMinisterios(ctx: Contexto, sp: URLSearchParams) {
   if (q) where.name = { contains: q, mode: 'insensitive' };
   const pagina = Math.max(1, Number(sp.get('pagina') ?? 1) || 1);
   const [mins, total] = await Promise.all([
-    prisma.ministry.findMany({ where, orderBy: { name: 'asc' }, skip: (pagina - 1) * PAGE, take: PAGE, select: { id: true, name: true, church: { select: { name: true } } } }),
+    prisma.ministry.findMany({ where, orderBy: { name: 'asc' }, skip: (pagina - 1) * PAGE, take: PAGE, select: { id: true, name: true, phone: true, church: { select: { name: true } }, leader: { select: { fullName: true, phone: true, mobile: true } } } }),
     prisma.ministry.count({ where }),
   ]);
   const infos = await prisma.appV3MinisterioInfo.findMany({ where: { ministryId: { in: mins.map((m) => m.id) } } });
@@ -696,6 +756,7 @@ async function listarMinisterios(ctx: Contexto, sp: URLSearchParams) {
   return {
     linhas: mins.map((m) => ({
       id: m.id, nome: m.church?.name ? `${m.name} · ${m.church.name}` : m.name,
+      lider: m.leader?.fullName ?? null, liderTelefone: m.leader?.mobile || m.leader?.phone || m.phone || null,
       publico: porId.get(m.id)?.publico ?? null, agenda: porId.get(m.id)?.agenda ?? null, imagemUrl: porId.get(m.id)?.imagemUrl ?? null,
     })),
     total, pagina, pageSize: PAGE,
@@ -703,10 +764,10 @@ async function listarMinisterios(ctx: Contexto, sp: URLSearchParams) {
 }
 
 async function obterMinisterio(id: string, ctx: Contexto) {
-  const m = await prisma.ministry.findFirst({ where: { id, ...whereMinisterios(ctx) }, select: { id: true, name: true } });
+  const m = await prisma.ministry.findFirst({ where: { id, ...whereMinisterios(ctx) }, select: { id: true, name: true, phone: true, leader: { select: { fullName: true, phone: true, mobile: true } } } });
   if (!m) throw new ErroMobile('Ministério não encontrado no campo.', 404);
   const x = await prisma.appV3MinisterioInfo.findUnique({ where: { ministryId: id } });
-  return { id: m.id, nome: m.name, publico: x?.publico ?? null, agenda: x?.agenda ?? null, imagemUrl: x?.imagemUrl ?? null };
+  return { id: m.id, nome: m.name, lider: m.leader?.fullName ?? null, liderTelefone: m.leader?.mobile || m.leader?.phone || m.phone || null, publico: x?.publico ?? null, agenda: x?.agenda ?? null, imagemUrl: x?.imagemUrl ?? null };
 }
 
 async function salvarMinisterio(id: string, corpo: Record<string, unknown>, ctx: Contexto) {
@@ -714,4 +775,40 @@ async function salvarMinisterio(id: string, corpo: Record<string, unknown>, ctx:
   const dados = await dadosDoCorpo(RECURSOS['ministerios-info'], corpo, ctx, false);
   await prisma.appV3MinisterioInfo.upsert({ where: { ministryId: id }, update: dados, create: { ministryId: id, ...dados } });
   return obterMinisterio(id, ctx);
+}
+
+/** Ministros (definição do dono, 09/11/2026): só esses títulos aparecem na lista inicial. */
+const TITULOS_MINISTRO = ['PASTOR', 'PASTORA', 'EVANGELISTA', 'MISSIONARIA', 'MISSIONÁRIA'];
+
+/**
+ * Contas aprovadas do campo para o campo "Pessoa" do pão diário. Sem texto:
+ * a lista dos pastores e ministros com conta no app, para escolher clicando.
+ * Com texto: nome (contém) ou ROL (só dígitos). Fica sob o recurso
+ * pao-autores para valer a permissão de quem cuida do pão diário, sem exigir
+ * a de Contas do app. Devolve id, nome, título, ROL e igreja.
+ */
+async function buscarPerfis(ctx: Contexto, q: string) {
+  const termo = q.trim();
+  const ministro = { OR: TITULOS_MINISTRO.flatMap((t) => [
+    { ecclesiasticalTitle: { equals: t, mode: 'insensitive' as const } },
+    { ecclesiasticalTitleRef: { name: { equals: t, mode: 'insensitive' as const } } },
+  ]) };
+  const filtro = !termo ? { member: ministro }
+    : /^\d{1,9}$/.test(termo) ? { member: { rol: Number(termo) } }
+    : /^\d+$/.test(termo) ? { id: '00000000-0000-0000-0000-000000000000' } // número longo (CPF): ROL não chega lá
+    : /^[0-9a-f-]{36}$/i.test(termo) ? { id: termo }
+    : { nome: { contains: termo, mode: 'insensitive' as const } };
+  const linhas = await prisma.appV3Perfil.findMany({
+    where: { campoId: ctx.campoId, excluidoEm: null, acesso: 'APROVADO', ...filtro },
+    orderBy: { nome: 'asc' }, take: 100,
+    select: { id: true, nome: true, church: { select: { name: true } },
+      member: { select: { rol: true, ecclesiasticalTitle: true, ecclesiasticalTitleRef: { select: { name: true } } } } },
+  });
+  return {
+    linhas: linhas.map((p) => ({
+      id: p.id, nome: p.nome, igreja: p.church?.name ?? null, rol: p.member?.rol ?? null,
+      titulo: p.member?.ecclesiasticalTitleRef?.name ?? p.member?.ecclesiasticalTitle ?? null,
+    })),
+    total: linhas.length, pagina: 1, pageSize: 100,
+  };
 }

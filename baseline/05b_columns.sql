@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-05T18:11:41.479Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-10T14:25:57.860Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline a8f97ca063142d20
+-- Baseline ccfd6fef1fd0c4cb
 
 -- Colunas: acrescenta o que faltar em tabelas ja existentes
 
@@ -578,7 +578,7 @@ alter table "public"."appv3_contribuicoes" add column if not exists "confirmado_
 alter table "public"."appv3_convite_modelos" add column if not exists "id" uuid default gen_random_uuid() not null;
 alter table "public"."appv3_convite_modelos" add column if not exists "campo_id" uuid;
 alter table "public"."appv3_convite_modelos" add column if not exists "rotulo" character varying(40);
-alter table "public"."appv3_convite_modelos" add column if not exists "titulo" character varying(120);
+alter table "public"."appv3_convite_modelos" add column if not exists "titulo" character varying(160);
 alter table "public"."appv3_convite_modelos" add column if not exists "cor" character varying(9) default '#D4F53C'::character varying not null;
 alter table "public"."appv3_convite_modelos" add column if not exists "dia_semana" smallint;
 alter table "public"."appv3_convite_modelos" add column if not exists "hora" character varying(5);
@@ -586,6 +586,15 @@ alter table "public"."appv3_convite_modelos" add column if not exists "local" ch
 alter table "public"."appv3_convite_modelos" add column if not exists "endereco" text;
 alter table "public"."appv3_convite_modelos" add column if not exists "ordem" integer default 0 not null;
 alter table "public"."appv3_convite_modelos" add column if not exists "ativo" boolean default true not null;
+alter table "public"."appv3_convite_modelos" add column if not exists "fundo_url" text;
+alter table "public"."appv3_convite_modelos" add column if not exists "cor_fundo" character varying(9);
+alter table "public"."appv3_convite_modelos" add column if not exists "cor_texto" character varying(9);
+alter table "public"."appv3_convite_modelos" add column if not exists "cor_suave" character varying(9);
+alter table "public"."appv3_convite_modelos" add column if not exists "fonte_titulo" character varying(60);
+alter table "public"."appv3_convite_modelos" add column if not exists "titulo_tamanho" smallint default 104 not null;
+alter table "public"."appv3_convite_modelos" add column if not exists "titulo_peso" smallint default 700 not null;
+alter table "public"."appv3_convite_modelos" add column if not exists "titulo_linha" numeric(4,2) default 1 not null;
+alter table "public"."appv3_convite_modelos" add column if not exists "data_fixa" date;
 alter table "public"."appv3_ebd_licoes" add column if not exists "id" uuid default gen_random_uuid() not null;
 alter table "public"."appv3_ebd_licoes" add column if not exists "campo_id" uuid;
 alter table "public"."appv3_ebd_licoes" add column if not exists "trimestre" character varying(30);
@@ -600,6 +609,16 @@ alter table "public"."appv3_ebd_matriculas" add column if not exists "turma_id" 
 alter table "public"."appv3_ebd_matriculas" add column if not exists "perfil_id" uuid;
 alter table "public"."appv3_ebd_matriculas" add column if not exists "status" character varying(12) default 'SOLICITADA'::character varying not null;
 alter table "public"."appv3_ebd_matriculas" add column if not exists "criado_em" timestamp with time zone default now() not null;
+alter table "public"."appv3_ebd_presencas" add column if not exists "id" uuid default gen_random_uuid() not null;
+alter table "public"."appv3_ebd_presencas" add column if not exists "turma_id" uuid;
+alter table "public"."appv3_ebd_presencas" add column if not exists "perfil_id" uuid;
+alter table "public"."appv3_ebd_presencas" add column if not exists "data" date;
+alter table "public"."appv3_ebd_presencas" add column if not exists "presente" boolean;
+alter table "public"."appv3_ebd_presencas" add column if not exists "licao_id" uuid;
+alter table "public"."appv3_ebd_presencas" add column if not exists "registrado_por" uuid;
+alter table "public"."appv3_ebd_presencas" add column if not exists "avisado_em" timestamp with time zone;
+alter table "public"."appv3_ebd_presencas" add column if not exists "criado_em" timestamp with time zone default now() not null;
+alter table "public"."appv3_ebd_presencas" add column if not exists "atualizado_em" timestamp with time zone default now() not null;
 alter table "public"."appv3_ebd_turmas" add column if not exists "id" uuid default gen_random_uuid() not null;
 alter table "public"."appv3_ebd_turmas" add column if not exists "campo_id" uuid;
 alter table "public"."appv3_ebd_turmas" add column if not exists "church_id" uuid;
@@ -646,6 +665,14 @@ alter table "public"."appv3_familiares" add column if not exists "nucleo" charac
 alter table "public"."appv3_familiares" add column if not exists "eu" boolean default false not null;
 alter table "public"."appv3_familiares" add column if not exists "related_member_id" uuid;
 alter table "public"."appv3_familiares" add column if not exists "criado_em" timestamp with time zone default now() not null;
+alter table "public"."appv3_galeria" add column if not exists "id" uuid default gen_random_uuid() not null;
+alter table "public"."appv3_galeria" add column if not exists "campo_id" uuid;
+alter table "public"."appv3_galeria" add column if not exists "imagem_url" text;
+alter table "public"."appv3_galeria" add column if not exists "link" text;
+alter table "public"."appv3_galeria" add column if not exists "legenda" character varying(500);
+alter table "public"."appv3_galeria" add column if not exists "ordem" integer default 0 not null;
+alter table "public"."appv3_galeria" add column if not exists "publicado" boolean default true not null;
+alter table "public"."appv3_galeria" add column if not exists "criado_em" timestamp with time zone default now() not null;
 alter table "public"."appv3_igreja_mundial" add column if not exists "id" uuid default gen_random_uuid() not null;
 alter table "public"."appv3_igreja_mundial" add column if not exists "chave" character varying(64) default 'padrao'::character varying not null;
 alter table "public"."appv3_igreja_mundial" add column if not exists "campo_id" uuid;
@@ -703,6 +730,8 @@ alter table "public"."appv3_lideranca" add column if not exists "palavra" text;
 alter table "public"."appv3_lideranca" add column if not exists "presidente" boolean default false not null;
 alter table "public"."appv3_lideranca" add column if not exists "ordem" integer default 0 not null;
 alter table "public"."appv3_lideranca" add column if not exists "ativo" boolean default true not null;
+alter table "public"."appv3_lideranca" add column if not exists "bio" text;
+alter table "public"."appv3_lideranca" add column if not exists "marcos" jsonb default '[]'::jsonb not null;
 alter table "public"."appv3_loja_destaques" add column if not exists "id" uuid default gen_random_uuid() not null;
 alter table "public"."appv3_loja_destaques" add column if not exists "campo_id" uuid;
 alter table "public"."appv3_loja_destaques" add column if not exists "kicker" character varying(80);
@@ -777,6 +806,12 @@ alter table "public"."appv3_notificacoes" add column if not exists "titulo" char
 alter table "public"."appv3_notificacoes" add column if not exists "corpo" text;
 alter table "public"."appv3_notificacoes" add column if not exists "link" text;
 alter table "public"."appv3_notificacoes" add column if not exists "criado_em" timestamp with time zone default now() not null;
+alter table "public"."appv3_notificacoes" add column if not exists "imagem_url" text;
+alter table "public"."appv3_pao_autores" add column if not exists "id" uuid default gen_random_uuid() not null;
+alter table "public"."appv3_pao_autores" add column if not exists "campo_id" uuid;
+alter table "public"."appv3_pao_autores" add column if not exists "perfil_id" uuid;
+alter table "public"."appv3_pao_autores" add column if not exists "ativo" boolean default true not null;
+alter table "public"."appv3_pao_autores" add column if not exists "criado_em" timestamp with time zone default now() not null;
 alter table "public"."appv3_pao_diario" add column if not exists "id" uuid default gen_random_uuid() not null;
 alter table "public"."appv3_pao_diario" add column if not exists "campo_id" uuid;
 alter table "public"."appv3_pao_diario" add column if not exists "data" date;
@@ -790,6 +825,9 @@ alter table "public"."appv3_pao_diario" add column if not exists "oracao" text;
 alter table "public"."appv3_pao_diario" add column if not exists "audio_url" text;
 alter table "public"."appv3_pao_diario" add column if not exists "publicado" boolean default false not null;
 alter table "public"."appv3_pao_diario" add column if not exists "criado_em" timestamp with time zone default now() not null;
+alter table "public"."appv3_pao_diario" add column if not exists "video_url" text;
+alter table "public"."appv3_pao_diario" add column if not exists "duracao_seg" integer default 0 not null;
+alter table "public"."appv3_pao_diario" add column if not exists "autor_perfil_id" uuid;
 alter table "public"."appv3_pedido_itens" add column if not exists "id" uuid default gen_random_uuid() not null;
 alter table "public"."appv3_pedido_itens" add column if not exists "pedido_id" uuid;
 alter table "public"."appv3_pedido_itens" add column if not exists "tipo" character varying(10);

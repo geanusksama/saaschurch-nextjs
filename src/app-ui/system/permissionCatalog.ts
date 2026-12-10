@@ -156,6 +156,7 @@ export const DEFAULT_PERMISSION_MODULES: PermissionModule[] = [
   { group: 'Mobile', name: 'Pão diário do app',      key: 'mobile_pao_diario',  permissions: mkPerms(mngr(), mngr(), mngr(), mngr()) },
   { group: 'Mobile', name: 'Loja do app',            key: 'mobile_loja',        permissions: mkPerms(mngr(), mngr(), mngr(), mngr()) },
   { group: 'Mobile', name: 'EBD e jogos do app',     key: 'mobile_ebd',         permissions: mkPerms(mngr(), mngr(), mngr(), mngr()) },
+  { group: 'Mobile', name: 'Diário da EBD',          key: 'mobile_ebd_diario',  permissions: mkPerms(mngr(), mngr(), mngr(), mngr()) },
   { group: 'Mobile', name: 'Igreja e liderança (app)', key: 'mobile_comunidade', permissions: mkPerms(mngr(), mngr(), mngr(), mngr()) },
   { group: 'Mobile', name: 'Avisos do app',          key: 'mobile_alertas',     permissions: mkPerms(mngr(), mngr(), none(), mngr()) },
   { group: 'Mobile', name: 'Contas do app',          key: 'mobile_membros',     permissions: mkPerms(mngr(), none(), mngr(), none()) },

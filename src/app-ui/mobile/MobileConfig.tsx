@@ -85,7 +85,7 @@ export default function MobileConfig() {
 
       {estado && (
         <>
-          <section className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4 mb-6 max-w-2xl">
+          <section className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4 mb-6">
             <h2 className="font-bold text-sm mb-1">Sede do campo</h2>
             <p className="text-xs text-slate-500 mb-3">A página Igreja do app mostra esta sede, com endereço, redes sociais e horários de culto.</p>
             {estado.sedes.length === 0 ? (
@@ -110,7 +110,7 @@ export default function MobileConfig() {
 
           <Abas abas={abas} atual={aba} onTrocar={setAba} />
           {aba === 'mundial' ? (
-            <section className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4 max-w-2xl space-y-4">
+            <section className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4 space-y-4">
               <p className="text-xs text-slate-500">
                 {estado.mundial
                   ? estado.mundialDoCampo

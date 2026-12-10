@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-05T18:11:41.482Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-10T14:25:57.862Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline a8f97ca063142d20
+-- Baseline ccfd6fef1fd0c4cb
 
 -- NOT NULL das colunas sem default.
 -- Falha esperada quando a tabela ja tem linhas com valor nulo:
@@ -189,6 +189,10 @@ alter table "public"."appv3_ebd_licoes" alter column "titulo" set not null;
 alter table "public"."appv3_ebd_licoes" alter column "data" set not null;
 alter table "public"."appv3_ebd_matriculas" alter column "turma_id" set not null;
 alter table "public"."appv3_ebd_matriculas" alter column "perfil_id" set not null;
+alter table "public"."appv3_ebd_presencas" alter column "turma_id" set not null;
+alter table "public"."appv3_ebd_presencas" alter column "perfil_id" set not null;
+alter table "public"."appv3_ebd_presencas" alter column "data" set not null;
+alter table "public"."appv3_ebd_presencas" alter column "presente" set not null;
 alter table "public"."appv3_ebd_turmas" alter column "campo_id" set not null;
 alter table "public"."appv3_ebd_turmas" alter column "nome" set not null;
 alter table "public"."appv3_evento_opcoes" alter column "evento_id" set not null;
@@ -200,6 +204,8 @@ alter table "public"."appv3_familiares" alter column "nome" set not null;
 alter table "public"."appv3_familiares" alter column "parentesco" set not null;
 alter table "public"."appv3_familiares" alter column "geracao" set not null;
 alter table "public"."appv3_familiares" alter column "nucleo" set not null;
+alter table "public"."appv3_galeria" alter column "campo_id" set not null;
+alter table "public"."appv3_galeria" alter column "imagem_url" set not null;
 alter table "public"."appv3_igreja_mundial" alter column "nome" set not null;
 alter table "public"."appv3_igreja_perfil" alter column "church_id" set not null;
 alter table "public"."appv3_ingressos" alter column "pedido_id" set not null;
@@ -226,6 +232,8 @@ alter table "public"."appv3_notificacao_leituras" alter column "notificacao_id" 
 alter table "public"."appv3_notificacao_leituras" alter column "perfil_id" set not null;
 alter table "public"."appv3_notificacoes" alter column "campo_id" set not null;
 alter table "public"."appv3_notificacoes" alter column "titulo" set not null;
+alter table "public"."appv3_pao_autores" alter column "campo_id" set not null;
+alter table "public"."appv3_pao_autores" alter column "perfil_id" set not null;
 alter table "public"."appv3_pao_diario" alter column "data" set not null;
 alter table "public"."appv3_pao_diario" alter column "titulo" set not null;
 alter table "public"."appv3_pedido_itens" alter column "pedido_id" set not null;

@@ -23,6 +23,7 @@ import { printReport, type PrintOrientation } from '../../lib/printReport';
 import { RECURSOS, type AcaoDef, type CampoDef, type RecursoDef } from '../../lib/mobile/definicoes';
 import { api, enviarImagem, perfilAtual, type Pagina } from './api';
 import { JogoEditor } from './JogoEditor';
+import { PreviaConvite } from './PreviaConvite';
 import { Permissao, usePode } from '../../lib/permissoes/Permissao';
 import { definirPermissao } from '../../lib/permissoes/definir';
 
@@ -163,6 +164,59 @@ function useOpcoesRelacao(c: CampoDef, paiId: string | null) {
   return opcoes;
 }
 
+/**
+ * Conta do app do campo. Abre com a lista dos pastores e ministros que têm
+ * conta no app (escolher clicando); digitar filtra por nome ou ROL.
+ */
+type PerfilOpcao = { id: string; nome: string; igreja: string | null; rol: number | null; titulo: string | null };
+function rotuloPerfil(p: PerfilOpcao) {
+  return [p.titulo ? `${p.titulo.charAt(0)}${p.titulo.slice(1).toLowerCase()} ${p.nome}` : p.nome, p.rol ? `ROL ${p.rol}` : null, p.igreja].filter(Boolean).join(' · ');
+}
+function BuscaPerfil({ valor, rotuloAtual, onChange, desab }: { valor: unknown; rotuloAtual?: string | null; onChange: (v: unknown) => void; desab: boolean }) {
+  const [q, setQ] = useState('');
+  const [lista, setLista] = useState<PerfilOpcao[] | null>(null);
+  const [escolhido, setEscolhido] = useState<string | null>(rotuloAtual ?? null);
+  useEffect(() => {
+    let vivo = true;
+    const t = setTimeout(() => {
+      api<Pagina<PerfilOpcao>>(`pao-autores?buscarPerfil=${encodeURIComponent(q.trim())}`)
+        .then((p) => vivo && setLista(p.linhas))
+        .catch(() => vivo && setLista([]));
+    }, q ? 300 : 0);
+    return () => { vivo = false; clearTimeout(t); };
+  }, [q]);
+  if (valor && escolhido) {
+    return (
+      <div className="flex items-center gap-2">
+        <span className="flex-1 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-700 text-sm font-semibold">{escolhido}</span>
+        {!desab && <button type="button" className="text-xs font-semibold underline" onClick={() => { onChange(''); setEscolhido(null); }}>Trocar</button>}
+      </div>
+    );
+  }
+  return (
+    <div>
+      <input className={inputCls} placeholder="Filtrar por nome ou ROL (opcional)" value={q} disabled={desab} onChange={(e) => setQ(e.target.value)} />
+      <p className="mt-2 mb-1 text-xs font-semibold text-slate-500">{q.trim() ? 'Contas aprovadas encontradas' : 'Pastores e ministros com conta no app'}</p>
+      {lista === null ? (
+        <p className="text-xs text-slate-500">Carregando…</p>
+      ) : lista.length === 0 ? (
+        <p className="text-xs text-slate-500">{q.trim() ? 'Nenhuma conta aprovada com esse nome ou ROL.' : 'Nenhum pastor ou ministro tem conta aprovada no app. Filtre pelo nome para escolher outra pessoa.'}</p>
+      ) : (
+        <ul className="max-h-72 overflow-auto rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800">
+          {lista.map((p) => (
+            <li key={p.id}>
+              <button type="button" disabled={desab} className="w-full text-left px-3 py-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-700 border-b border-slate-100 dark:border-slate-700 last:border-0"
+                onClick={() => { onChange(p.id); setEscolhido(rotuloPerfil(p)); }}>
+                {rotuloPerfil(p)}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 // ── campo do formulário ────────────────────────────────────────────────────
 function Campo({ c, valor, onChange, pasta, paiId, travado, valores }: {
   c: CampoDef; valor: unknown; onChange: (v: unknown) => void; pasta: string; paiId: string | null; travado: boolean; valores: Row;
@@ -249,6 +303,9 @@ function Campo({ c, valor, onChange, pasta, paiId, travado, valores }: {
           {opcoesRel.map(([k, r]) => <option key={k} value={k}>{r}</option>)}
         </select>
       );
+      break;
+    case 'perfil':
+      entrada = <BuscaPerfil valor={valor} rotuloAtual={valor ? String(valores.pessoa ?? valor) : null} onChange={onChange} desab={Boolean(desab)} />;
       break;
     case 'cor':
       entrada = (
@@ -426,6 +483,7 @@ function Editor({ def, inicial, paiId, podeEditar, podeExcluir, onFechar, onSalv
           <button onClick={onFechar} className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700" title="Fechar"><X className="w-5 h-5" /></button>
         </div>
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+          {def.chave === 'convites' && <PreviaConvite v={valores} />}
           {def.campos.filter((c) => !(novo && c.leitura)).map((c) => (
             <Campo key={c.col} c={c} valor={valores[c.col]} valores={valores} pasta={def.chave} travado={travado}
               paiId={def.pai ? paiId : idAtual}

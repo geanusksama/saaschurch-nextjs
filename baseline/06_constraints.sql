@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-05T18:11:41.483Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-10T14:25:57.863Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline a8f97ca063142d20
+-- Baseline ccfd6fef1fd0c4cb
 
 -- Primary keys, unique e check
 do $$ begin alter table "public"."_prisma_migrations" add constraint "_prisma_migrations_pkey" PRIMARY KEY (id);
@@ -105,6 +105,8 @@ do $$ begin alter table "public"."appv3_ebd_licoes" add constraint "appv3_ebd_li
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."appv3_ebd_matriculas" add constraint "appv3_ebd_matriculas_pkey" PRIMARY KEY (id);
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
+do $$ begin alter table "public"."appv3_ebd_presencas" add constraint "appv3_ebd_presencas_pkey" PRIMARY KEY (id);
+exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."appv3_ebd_turmas" add constraint "appv3_ebd_turmas_pkey" PRIMARY KEY (id);
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."appv3_evento_opcoes" add constraint "appv3_evento_opcoes_pkey" PRIMARY KEY (id);
@@ -112,6 +114,8 @@ exception when duplicate_object or duplicate_table or invalid_table_definition t
 do $$ begin alter table "public"."appv3_eventos" add constraint "appv3_eventos_pkey" PRIMARY KEY (id);
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."appv3_familiares" add constraint "appv3_familiares_pkey" PRIMARY KEY (id);
+exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
+do $$ begin alter table "public"."appv3_galeria" add constraint "appv3_galeria_pkey" PRIMARY KEY (id);
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."appv3_igreja_mundial" add constraint "appv3_igreja_mundial_pkey" PRIMARY KEY (id);
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
@@ -140,6 +144,8 @@ exception when duplicate_object or duplicate_table or invalid_table_definition t
 do $$ begin alter table "public"."appv3_notificacao_leituras" add constraint "appv3_notificacao_leituras_pkey" PRIMARY KEY (notificacao_id, perfil_id);
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."appv3_notificacoes" add constraint "appv3_notificacoes_pkey" PRIMARY KEY (id);
+exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
+do $$ begin alter table "public"."appv3_pao_autores" add constraint "appv3_pao_autores_pkey" PRIMARY KEY (id);
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."appv3_pao_diario" add constraint "appv3_pao_diario_pkey" PRIMARY KEY (id);
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
@@ -747,9 +753,13 @@ do $$ begin alter table "public"."appv3_contribuicoes" add constraint "appv3_con
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."appv3_ebd_matriculas" add constraint "appv3_ebd_matriculas_turma_id_perfil_id_key" UNIQUE (turma_id, perfil_id);
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
+do $$ begin alter table "public"."appv3_ebd_presencas" add constraint "appv3_ebd_presencas_turma_perfil_data_key" UNIQUE (turma_id, perfil_id, data);
+exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."appv3_igreja_mundial" add constraint "appv3_igreja_mundial_chave_key" UNIQUE (chave);
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."appv3_ingressos" add constraint "appv3_ingressos_codigo_key" UNIQUE (codigo);
+exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
+do $$ begin alter table "public"."appv3_pao_autores" add constraint "appv3_pao_autores_campo_perfil_key" UNIQUE (campo_id, perfil_id);
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."appv3_pedidos" add constraint "appv3_pedidos_numero_key" UNIQUE (numero);
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
@@ -771,9 +781,9 @@ do $$ begin alter table "public"."contabilidade_periodos_enviados" add constrain
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."contabilidade_relatorio_assinaturas" add constraint "contabilidade_relatorio_assin_church_id_periodo_inicio_peri_key" UNIQUE (church_id, periodo_inicio, periodo_fim, slot);
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
-do $$ begin alter table "public"."department_event_registrations" add constraint "department_event_registrations_check_in_code_key" UNIQUE (check_in_code);
-exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."department_event_registrations" add constraint "department_event_registrations_lookup_token_key" UNIQUE (lookup_token);
+exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
+do $$ begin alter table "public"."department_event_registrations" add constraint "department_event_registrations_check_in_code_key" UNIQUE (check_in_code);
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."department_orders" add constraint "department_orders_lookup_token_key" UNIQUE (lookup_token);
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
@@ -863,31 +873,31 @@ do $$ begin alter table "public"."app_media_files" add constraint "ck_app_media_
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."app_media_files" add constraint "ck_app_media_files_bucket" CHECK ((bucket_name = 'cultos'::text));
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
-do $$ begin alter table "public"."app_media_items" add constraint "app_media_items_source_platform_check" CHECK ((source_platform = ANY (ARRAY['supabase'::text, 'youtube'::text, 'vimeo'::text, 'spotify'::text, 'external'::text])));
-exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."app_media_items" add constraint "ck_app_media_items_scope" CHECK ((((audience_scope = 'headquarters'::app_media_audience_scope) AND (church_id IS NULL)) OR ((audience_scope = 'church'::app_media_audience_scope) AND (church_id IS NOT NULL))));
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
+do $$ begin alter table "public"."app_media_items" add constraint "app_media_items_source_platform_check" CHECK ((source_platform = ANY (ARRAY['supabase'::text, 'youtube'::text, 'vimeo'::text, 'spotify'::text, 'external'::text])));
+exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."app_media_people" add constraint "ck_app_media_people_scope" CHECK ((((audience_scope = 'headquarters'::app_media_audience_scope) AND (church_id IS NULL)) OR ((audience_scope = 'church'::app_media_audience_scope) AND (church_id IS NOT NULL))));
+exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
+do $$ begin alter table "public"."app_media_sections" add constraint "app_media_sections_layout_kind_check" CHECK ((layout_kind = ANY (ARRAY['hero'::text, 'carousel'::text, 'list'::text, 'grid'::text, 'rail'::text])));
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."app_media_sections" add constraint "app_media_sections_tab_key_check" CHECK ((tab_key = ANY (ARRAY['all'::text, 'live'::text, 'sermons'::text, 'shorts'::text, 'podcasts'::text])));
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."app_media_sections" add constraint "ck_app_media_sections_scope" CHECK ((((audience_scope = 'headquarters'::app_media_audience_scope) AND (church_id IS NULL)) OR ((audience_scope = 'church'::app_media_audience_scope) AND (church_id IS NOT NULL))));
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
-do $$ begin alter table "public"."app_media_sections" add constraint "app_media_sections_layout_kind_check" CHECK ((layout_kind = ANY (ARRAY['hero'::text, 'carousel'::text, 'list'::text, 'grid'::text, 'rail'::text])));
-exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."app_media_series" add constraint "app_media_series_series_type_check" CHECK ((series_type = ANY (ARRAY['podcast'::text, 'sermon_series'::text, 'shorts_playlist'::text, 'special'::text, 'season'::text])));
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."app_media_series" add constraint "ck_app_media_series_scope" CHECK ((((audience_scope = 'headquarters'::app_media_audience_scope) AND (church_id IS NULL)) OR ((audience_scope = 'church'::app_media_audience_scope) AND (church_id IS NOT NULL))));
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
-do $$ begin alter table "public"."app_public_profiles" add constraint "app_public_profiles_audience_scope_check" CHECK ((audience_scope = ANY (ARRAY['headquarters'::text, 'church'::text])));
-exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."app_public_profiles" add constraint "ck_app_public_profiles_scope" CHECK ((((audience_scope = 'headquarters'::text) AND (church_id IS NULL)) OR ((audience_scope = 'church'::text) AND (church_id IS NOT NULL))));
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
-do $$ begin alter table "public"."app_push_notifications" add constraint "app_push_notifications_target_type_check" CHECK ((target_type = ANY (ARRAY['all'::text, 'campo'::text, 'regional'::text, 'church'::text])));
+do $$ begin alter table "public"."app_public_profiles" add constraint "app_public_profiles_audience_scope_check" CHECK ((audience_scope = ANY (ARRAY['headquarters'::text, 'church'::text])));
+exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
+do $$ begin alter table "public"."app_push_notifications" add constraint "app_push_notifications_status_check" CHECK ((status = ANY (ARRAY['draft'::text, 'scheduled'::text, 'sent'::text, 'cancelled'::text])));
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."app_push_notifications" add constraint "app_push_notifications_media_type_check" CHECK ((media_type = ANY (ARRAY['image'::text, 'video'::text, 'audio'::text])));
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
-do $$ begin alter table "public"."app_push_notifications" add constraint "app_push_notifications_status_check" CHECK ((status = ANY (ARRAY['draft'::text, 'scheduled'::text, 'sent'::text, 'cancelled'::text])));
+do $$ begin alter table "public"."app_push_notifications" add constraint "app_push_notifications_target_type_check" CHECK ((target_type = ANY (ARRAY['all'::text, 'campo'::text, 'regional'::text, 'church'::text])));
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."appv3_biblia_anotacoes" add constraint "appv3_biblia_anotacoes_dia_semana_check" CHECK (((dia_semana >= 0) AND (dia_semana <= 6)));
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
@@ -895,9 +905,9 @@ do $$ begin alter table "public"."appv3_categorias" add constraint "appv3_catego
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."appv3_contribuicoes" add constraint "appv3_contribuicoes_valor_check" CHECK ((valor > (0)::numeric));
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
-do $$ begin alter table "public"."appv3_contribuicoes" add constraint "appv3_contribuicoes_tipo_check" CHECK (((tipo)::text = ANY (ARRAY[('DIZIMO'::character varying)::text, ('OFERTA'::character varying)::text])));
-exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."appv3_contribuicoes" add constraint "appv3_contribuicoes_status_check" CHECK (((status)::text = ANY (ARRAY[('AGUARDANDO_CONFERENCIA'::character varying)::text, ('CONFIRMADA'::character varying)::text, ('RECUSADA'::character varying)::text, ('CANCELADA'::character varying)::text])));
+exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
+do $$ begin alter table "public"."appv3_contribuicoes" add constraint "appv3_contribuicoes_tipo_check" CHECK (((tipo)::text = ANY (ARRAY[('DIZIMO'::character varying)::text, ('OFERTA'::character varying)::text])));
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."appv3_contribuicoes" add constraint "appv3_contribuicoes_metodo_check" CHECK (((metodo)::text = ANY (ARRAY[('PIX'::character varying)::text, ('CARTAO'::character varying)::text])));
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
@@ -919,7 +929,7 @@ do $$ begin alter table "public"."appv3_jogos_pontos" add constraint "appv3_jogo
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."appv3_jogos_pontos" add constraint "appv3_jogos_pontos_pontos_check" CHECK (((pontos >= 0) AND (pontos <= 100)));
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
-do $$ begin alter table "public"."appv3_midias" add constraint "appv3_midias_tipo_check" CHECK (((tipo)::text = ANY (ARRAY[('VIDEO'::character varying)::text, ('AUDIO'::character varying)::text])));
+do $$ begin alter table "public"."appv3_midias" add constraint "appv3_midias_tipo_check" CHECK (((tipo)::text = ANY ((ARRAY['VIDEO'::character varying, 'AUDIO'::character varying, 'SHORT'::character varying])::text[])));
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."appv3_noticias" add constraint "appv3_noticias_escopo_check" CHECK (((escopo)::text = ANY (ARRAY[('MUNDIAL'::character varying)::text, ('CAMPO'::character varying)::text])));
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
@@ -929,17 +939,17 @@ do $$ begin alter table "public"."appv3_pedido_itens" add constraint "appv3_pedi
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."appv3_pedido_itens" add constraint "appv3_pedido_itens_quantidade_check" CHECK ((quantidade > 0));
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
-do $$ begin alter table "public"."appv3_pedidos" add constraint "appv3_pedidos_metodo_check" CHECK (((metodo)::text = ANY (ARRAY[('PIX'::character varying)::text, ('CARTAO'::character varying)::text, ('GRATUITO'::character varying)::text])));
-exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."appv3_pedidos" add constraint "appv3_pedidos_parcelas_check" CHECK (((parcelas >= 1) AND (parcelas <= 12)));
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."appv3_pedidos" add constraint "appv3_pedidos_status_check" CHECK (((status)::text = ANY (ARRAY[('AGUARDANDO_PAGAMENTO'::character varying)::text, ('AGUARDANDO_CONFERENCIA'::character varying)::text, ('PAGO'::character varying)::text, ('EM_SEPARACAO'::character varying)::text, ('ENTREGUE'::character varying)::text, ('REEMBOLSO_SOLICITADO'::character varying)::text, ('REEMBOLSADO'::character varying)::text, ('CANCELADO'::character varying)::text])));
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
+do $$ begin alter table "public"."appv3_pedidos" add constraint "appv3_pedidos_metodo_check" CHECK (((metodo)::text = ANY (ARRAY[('PIX'::character varying)::text, ('CARTAO'::character varying)::text, ('GRATUITO'::character varying)::text])));
+exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."appv3_perfis" add constraint "appv3_perfis_acesso_chk" CHECK ((acesso = ANY (ARRAY['PENDENTE'::text, 'APROVADO'::text, 'RECUSADO'::text])));
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
-do $$ begin alter table "public"."appv3_pix_config" add constraint "appv3_pix_config_finalidade_check" CHECK (((finalidade)::text = ANY (ARRAY[('DIZIMO'::character varying)::text, ('OFERTA'::character varying)::text, ('LOJA'::character varying)::text])));
-exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."appv3_pix_config" add constraint "appv3_pix_config_tipo_chave_check" CHECK (((tipo_chave)::text = ANY (ARRAY[('EMAIL'::character varying)::text, ('TELEFONE'::character varying)::text, ('CNPJ'::character varying)::text, ('CPF'::character varying)::text, ('ALEATORIA'::character varying)::text])));
+exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
+do $$ begin alter table "public"."appv3_pix_config" add constraint "appv3_pix_config_finalidade_check" CHECK (((finalidade)::text = ANY (ARRAY[('DIZIMO'::character varying)::text, ('OFERTA'::character varying)::text, ('LOJA'::character varying)::text])));
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."appv3_pix_config" add constraint "appv3_pix_config_escopo_check" CHECK (((escopo)::text = ANY (ARRAY[('MUNDIAL'::character varying)::text, ('CAMPO'::character varying)::text])));
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
@@ -963,13 +973,13 @@ do $$ begin alter table "public"."config_impressao" add constraint "config_impre
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."config_impressao" add constraint "config_impressao_tipo_check" CHECK (((tipo)::text = ANY (ARRAY[('RECIBO'::character varying)::text, ('CARTEIRINHA'::character varying)::text, ('ETIQUETA'::character varying)::text, ('RELATORIO'::character varying)::text])));
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
-do $$ begin alter table "public"."contabilidade_agendamentos" add constraint "contabilidade_agendamentos_tipo_periodo_check" CHECK (((tipo_periodo)::text = ANY (ARRAY[('mes_corrente'::character varying)::text, ('mes_anterior'::character varying)::text, ('gap'::character varying)::text])));
-exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."contabilidade_agendamentos" add constraint "contabilidade_agendamentos_frequencia_check" CHECK (((frequencia)::text = ANY (ARRAY[('mensal'::character varying)::text, ('semanal'::character varying)::text, ('manual'::character varying)::text])));
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
-do $$ begin alter table "public"."contabilidade_envios_historico" add constraint "contabilidade_envios_historico_status_check" CHECK (((status)::text = ANY (ARRAY[('sucesso'::character varying)::text, ('erro'::character varying)::text, ('parcial'::character varying)::text])));
+do $$ begin alter table "public"."contabilidade_agendamentos" add constraint "contabilidade_agendamentos_tipo_periodo_check" CHECK (((tipo_periodo)::text = ANY (ARRAY[('mes_corrente'::character varying)::text, ('mes_anterior'::character varying)::text, ('gap'::character varying)::text])));
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."contabilidade_envios_historico" add constraint "contabilidade_envios_historico_tipo_check" CHECK (((tipo)::text = ANY (ARRAY[('automatico'::character varying)::text, ('manual'::character varying)::text])));
+exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
+do $$ begin alter table "public"."contabilidade_envios_historico" add constraint "contabilidade_envios_historico_status_check" CHECK (((status)::text = ANY (ARRAY[('sucesso'::character varying)::text, ('erro'::character varying)::text, ('parcial'::character varying)::text])));
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."contabilidade_periodos_enviados" add constraint "contabilidade_periodos_enviados_mes_check" CHECK (((mes >= 1) AND (mes <= 12)));
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
@@ -985,9 +995,9 @@ do $$ begin alter table "public"."discipleships" add constraint "discipleships_s
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."discipleships" add constraint "discipleships_progress_percent_check" CHECK (((progress_percent >= 0) AND (progress_percent <= 100)));
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
-do $$ begin alter table "public"."extrato_itens" add constraint "extrato_itens_tipo_check" CHECK (((tipo)::text = ANY (ARRAY[('C'::character varying)::text, ('D'::character varying)::text])));
-exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."extrato_itens" add constraint "extrato_itens_situacao_check" CHECK (((situacao)::text = ANY (ARRAY[('PENDENTE'::character varying)::text, ('CONCILIADO'::character varying)::text, ('LANCADO'::character varying)::text, ('REMOVIDO'::character varying)::text])));
+exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
+do $$ begin alter table "public"."extrato_itens" add constraint "extrato_itens_tipo_check" CHECK (((tipo)::text = ANY (ARRAY[('C'::character varying)::text, ('D'::character varying)::text])));
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."feed_posts" add constraint "feed_posts_media_type_check" CHECK ((media_type = ANY (ARRAY['image'::text, 'video'::text, 'audio'::text])));
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
@@ -1007,15 +1017,15 @@ do $$ begin alter table "public"."pastoral_attendances" add constraint "pastoral
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."pastoral_attendances" add constraint "pastoral_attendances_priority_check" CHECK ((priority = ANY (ARRAY['low'::text, 'normal'::text, 'high'::text, 'urgent'::text])));
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
-do $$ begin alter table "public"."pastoral_counseling_sessions" add constraint "pastoral_counseling_sessions_emotional_state_check" CHECK ((emotional_state = ANY (ARRAY['stable'::text, 'anxious'::text, 'sad'::text, 'improving'::text, 'critical'::text])));
-exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."pastoral_counseling_sessions" add constraint "pastoral_counseling_sessions_spiritual_state_check" CHECK ((spiritual_state = ANY (ARRAY['strong'::text, 'weak'::text, 'growing'::text, 'confused'::text, 'restored'::text])));
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."pastoral_counseling_sessions" add constraint "pastoral_counseling_sessions_progress_level_check" CHECK (((progress_level >= 0) AND (progress_level <= 100)));
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
-do $$ begin alter table "public"."pastoral_counselings" add constraint "pastoral_counselings_status_check" CHECK ((status = ANY (ARRAY['active'::text, 'completed'::text, 'paused'::text, 'cancelled'::text])));
+do $$ begin alter table "public"."pastoral_counseling_sessions" add constraint "pastoral_counseling_sessions_emotional_state_check" CHECK ((emotional_state = ANY (ARRAY['stable'::text, 'anxious'::text, 'sad'::text, 'improving'::text, 'critical'::text])));
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."pastoral_counselings" add constraint "pastoral_counselings_counseling_type_check" CHECK ((counseling_type = ANY (ARRAY['conjugal'::text, 'familiar'::text, 'espiritual'::text, 'emocional'::text, 'libertacao'::text, 'ministerial'::text, 'financeiro'::text, 'outro'::text])));
+exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
+do $$ begin alter table "public"."pastoral_counselings" add constraint "pastoral_counselings_status_check" CHECK ((status = ANY (ARRAY['active'::text, 'completed'::text, 'paused'::text, 'cancelled'::text])));
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."pastoral_counselings" add constraint "pastoral_counselings_priority_check" CHECK ((priority = ANY (ARRAY['low'::text, 'normal'::text, 'high'::text, 'urgent'::text])));
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
@@ -1031,11 +1041,11 @@ do $$ begin alter table "public"."prayer_request_interactions" add constraint "p
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."prayer_requests" add constraint "prayer_requests_category_check" CHECK ((category = ANY (ARRAY['saude'::text, 'familia'::text, 'trabalho'::text, 'financas'::text, 'vida_espiritual'::text, 'decisoes'::text, 'libertacao'::text, 'gratidao'::text, 'outro'::text])));
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
-do $$ begin alter table "public"."prayer_requests" add constraint "prayer_requests_visibility_check" CHECK ((visibility = ANY (ARRAY['public'::text, 'leadership'::text, 'private'::text])));
+do $$ begin alter table "public"."prayer_requests" add constraint "prayer_requests_priority_check" CHECK ((priority = ANY (ARRAY['normal'::text, 'urgent'::text])));
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."prayer_requests" add constraint "prayer_requests_status_check" CHECK ((status = ANY (ARRAY['active'::text, 'answered'::text, 'archived'::text])));
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
-do $$ begin alter table "public"."prayer_requests" add constraint "prayer_requests_priority_check" CHECK ((priority = ANY (ARRAY['normal'::text, 'urgent'::text])));
+do $$ begin alter table "public"."prayer_requests" add constraint "prayer_requests_visibility_check" CHECK ((visibility = ANY (ARRAY['public'::text, 'leadership'::text, 'private'::text])));
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."santander_conciliacoes" add constraint "santander_conciliacoes_score_match_check" CHECK (((score_match >= 0) AND (score_match <= 100)));
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
@@ -1047,9 +1057,9 @@ do $$ begin alter table "public"."santander_movimentos" add constraint "santande
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."santander_movimentos" add constraint "santander_movimentos_amount_check" CHECK ((amount > (0)::numeric));
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
-do $$ begin alter table "public"."santander_sync_logs" add constraint "santander_sync_logs_source_check" CHECK (((source)::text = ANY (ARRAY[('api'::character varying)::text, ('febraban'::character varying)::text, ('manual'::character varying)::text])));
-exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."santander_sync_logs" add constraint "santander_sync_logs_status_check" CHECK (((status)::text = ANY (ARRAY[('sucesso'::character varying)::text, ('erro'::character varying)::text, ('parcial'::character varying)::text])));
+exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
+do $$ begin alter table "public"."santander_sync_logs" add constraint "santander_sync_logs_source_check" CHECK (((source)::text = ANY (ARRAY[('api'::character varying)::text, ('febraban'::character varying)::text, ('manual'::character varying)::text])));
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;
 do $$ begin alter table "public"."tbeventos" add constraint "tbeventos_audience_scope_check" CHECK ((audience_scope = ANY (ARRAY['headquarters'::text, 'church'::text])));
 exception when duplicate_object or duplicate_table or invalid_table_definition then null; end $$;

@@ -72,6 +72,8 @@ model Campo {
   appv3Noticias          AppV3Noticia[]
   appv3Midias            AppV3Midia[]
   appv3PaoDiario         AppV3PaoDiario[]
+  appv3PaoAutores        AppV3PaoAutor[]
+  appv3Galeria           AppV3Galeria[]
   appv3Lideranca         AppV3Lideranca[]
   appv3ConviteModelos    AppV3ConviteModelo[]
   appv3Produtos          AppV3Produto[]
@@ -4694,6 +4696,9 @@ model AppV3Perfil {
   jogosPontos        AppV3JogoPonto[]
   bibliaSalvos       AppV3BibliaSalvo[]
   bibliaAnotacoes    AppV3BibliaAnotacao[]
+  paoAutor           AppV3PaoAutor[]
+  paesGravados       AppV3PaoDiario[]
+  ebdPresencas       AppV3EbdPresenca[]
 
   @@index([campoId], map: "appv3_perfis_campo_idx")
   @@index([churchId], map: "appv3_perfis_church_idx")
@@ -4853,7 +4858,7 @@ model AppV3Noticia {
 model AppV3Midia {
   id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   campoId     String   @map("campo_id") @db.Uuid
-  /// VIDEO | AUDIO
+  /// VIDEO (culto) | AUDIO (devocional) | SHORT (vídeo curto do YouTube/Instagram)
   tipo        String   @db.VarChar(10)
   titulo      String   @db.VarChar(255)
   pregador    String?  @db.VarChar(255)
@@ -4884,13 +4889,51 @@ model AppV3PaoDiario {
   corpo      String?
   oracao     String?
   audioUrl   String?  @map("audio_url")
+  /// Vídeo curto gravado no app por um autor autorizado (appv3_pao_autores).
+  videoUrl      String? @map("video_url")
+  duracaoSeg    Int     @default(0) @map("duracao_seg")
+  autorPerfilId String? @map("autor_perfil_id") @db.Uuid
   publicado  Boolean  @default(false)
   criadoEm   DateTime @default(now()) @map("criado_em") @db.Timestamptz(6)
 
-  campo Campo? @relation(fields: [campoId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  campo Campo?        @relation(fields: [campoId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  autor AppV3Perfil?  @relation(fields: [autorPerfilId], references: [id], onDelete: SetNull, onUpdate: NoAction)
 
   @@index([campoId, data], map: "appv3_pao_diario_data_idx")
   @@map("appv3_pao_diario")
+}
+
+/// Quem o pastor autorizou a gravar o pão diário pelo app (vídeo/áudio para a igreja toda).
+model AppV3PaoAutor {
+  id       String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  campoId  String   @map("campo_id") @db.Uuid
+  perfilId String   @map("perfil_id") @db.Uuid
+  ativo    Boolean  @default(true)
+  criadoEm DateTime @default(now()) @map("criado_em") @db.Timestamptz(6)
+
+  campo  Campo       @relation(fields: [campoId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  perfil AppV3Perfil @relation(fields: [perfilId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([campoId, perfilId], map: "appv3_pao_autores_campo_perfil_key")
+  @@index([perfilId], map: "appv3_pao_autores_perfil_idx")
+  @@map("appv3_pao_autores")
+}
+
+/// Galeria da igreja no app: as mesmas fotos do Instagram, com o link do post.
+model AppV3Galeria {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  campoId   String   @map("campo_id") @db.Uuid
+  imagemUrl String   @map("imagem_url")
+  link      String?
+  legenda   String?  @db.VarChar(500)
+  ordem     Int      @default(0)
+  publicado Boolean  @default(true)
+  criadoEm  DateTime @default(now()) @map("criado_em") @db.Timestamptz(6)
+
+  campo Campo @relation(fields: [campoId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([campoId, ordem], map: "appv3_galeria_campo_idx")
+  @@map("appv3_galeria")
 }
 
 model AppV3Lideranca {
@@ -4903,6 +4946,9 @@ model AppV3Lideranca {
   conjuge    String? @db.VarChar(255)
   fotoUrl    String? @map("foto_url")
   palavra    String?
+  /// Apresentação (texto) e trajetória [{rotulo, texto}] mostradas no app abaixo da foto.
+  bio        String?
+  marcos     Json    @default("[]") @db.JsonB
   presidente Boolean @default(false)
   ordem      Int     @default(0)
   ativo      Boolean @default(true)
@@ -4942,13 +4988,25 @@ model AppV3ConviteModelo {
   id        String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   campoId   String  @map("campo_id") @db.Uuid
   rotulo    String  @db.VarChar(40)
-  titulo    String  @db.VarChar(120)
+  /// Quebra de linha no título vale no cartão.
+  titulo    String  @db.VarChar(160)
   cor       String  @default("#D4F53C") @db.VarChar(9)
   /// 0 = domingo … 6 = sábado
   diaSemana Int     @map("dia_semana") @db.SmallInt
   hora      String  @db.VarChar(5)
   local     String? @db.VarChar(255)
   endereco  String?
+  /// Cartão 1140 x 718: fundo sem texto; o app escreve título, data, endereço e convidado.
+  fundoUrl      String?   @map("fundo_url")
+  corFundo      String?   @map("cor_fundo") @db.VarChar(9)
+  corTexto      String?   @map("cor_texto") @db.VarChar(9)
+  corSuave      String?   @map("cor_suave") @db.VarChar(9)
+  fonteTitulo   String?   @map("fonte_titulo") @db.VarChar(60)
+  tituloTamanho Int       @default(104) @map("titulo_tamanho") @db.SmallInt
+  tituloPeso    Int       @default(700) @map("titulo_peso") @db.SmallInt
+  tituloLinha   Decimal   @default(1) @map("titulo_linha") @db.Decimal(4, 2)
+  /// Data comemorativa (Natal, Dia das Mães…): vale no lugar do dia da semana.
+  dataFixa      DateTime? @map("data_fixa") @db.Date
   ordem     Int     @default(0)
   ativo     Boolean @default(true)
 
@@ -5100,6 +5158,8 @@ model AppV3Notificacao {
   titulo   String   @db.VarChar(255)
   corpo    String?
   link     String?
+  /// Imagem do aviso (ex.: arte do convite para o culto): vira notificação com foto.
+  imagemUrl String? @map("imagem_url")
   criadoEm DateTime @default(now()) @map("criado_em") @db.Timestamptz(6)
 
   campo    Campo                     @relation(fields: [campoId], references: [id], onDelete: Cascade, onUpdate: NoAction)
@@ -5340,6 +5400,7 @@ model AppV3EbdLicao {
 
   campo Campo              @relation(fields: [campoId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   jogos AppV3JogoConteudo[]
+  presencas AppV3EbdPresenca[]
 
   @@index([campoId, data], map: "appv3_ebd_licoes_campo_idx")
   @@map("appv3_ebd_licoes")
@@ -5358,6 +5419,7 @@ model AppV3EbdTurma {
   campo      Campo               @relation(fields: [campoId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   church     Church?             @relation(fields: [churchId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   matriculas AppV3EbdMatricula[]
+  presencas  AppV3EbdPresenca[]
 
   @@map("appv3_ebd_turmas")
 }
@@ -6169,4 +6231,27 @@ model MetaAniversarioEnvio {
   @@id([campoId, membroId, data])
   @@index([campoId, data])
   @@map("meta_aniversario_envio")
+}
+
+/// Diário de classe da EBD (sistema › Mobile › Diário da EBD): presença por aluno × turma × domingo.
+model AppV3EbdPresenca {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  turmaId       String    @map("turma_id") @db.Uuid
+  perfilId      String    @map("perfil_id") @db.Uuid
+  data          DateTime  @db.Date
+  presente      Boolean
+  licaoId       String?   @map("licao_id") @db.Uuid
+  registradoPor String?   @map("registrado_por") @db.Uuid
+  avisadoEm     DateTime? @map("avisado_em") @db.Timestamptz(6)
+  criadoEm      DateTime  @default(now()) @map("criado_em") @db.Timestamptz(6)
+  atualizadoEm  DateTime  @default(now()) @map("atualizado_em") @db.Timestamptz(6)
+
+  turma  AppV3EbdTurma  @relation(fields: [turmaId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  perfil AppV3Perfil    @relation(fields: [perfilId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  licao  AppV3EbdLicao? @relation(fields: [licaoId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+
+  @@unique([turmaId, perfilId, data], map: "appv3_ebd_presencas_turma_perfil_data_key")
+  @@index([turmaId, data], map: "appv3_ebd_presencas_turma_data_idx")
+  @@index([perfilId], map: "appv3_ebd_presencas_perfil_idx")
+  @@map("appv3_ebd_presencas")
 }

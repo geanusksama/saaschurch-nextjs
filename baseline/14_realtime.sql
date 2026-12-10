@@ -1,9 +1,11 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-05T18:11:41.486Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-10T14:25:57.867Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline a8f97ca063142d20
+-- Baseline ccfd6fef1fd0c4cb
 
 -- Realtime: tabelas publicadas
 do $$ begin alter publication supabase_realtime add table "public"."app_push_notifications";
+exception when duplicate_object or undefined_object then null; end $$;
+do $$ begin alter publication supabase_realtime add table "public"."appv3_notificacoes";
 exception when duplicate_object or undefined_object then null; end $$;
 do $$ begin alter publication supabase_realtime add table "public"."face_enrollment_signals";
 exception when duplicate_object or undefined_object then null; end $$;
