@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-10T14:25:57.864Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-10T16:46:15.356Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline ccfd6fef1fd0c4cb
+-- Baseline 99d7604a656f993c
 
 -- Indexes (exceto os criados por constraints)
 CREATE INDEX IF NOT EXISTS app_events_campo_id_status_idx ON public.app_events USING btree (campo_id, status);
@@ -31,7 +31,9 @@ CREATE INDEX IF NOT EXISTS appv3_jogos_conteudo_licao_idx ON public.appv3_jogos_
 CREATE INDEX IF NOT EXISTS appv3_jogos_pontos_perfil_idx ON public.appv3_jogos_pontos USING btree (perfil_id);
 CREATE INDEX IF NOT EXISTS appv3_lideranca_campo_idx ON public.appv3_lideranca USING btree (campo_id);
 CREATE INDEX IF NOT EXISTS appv3_loja_destaques_campo_idx ON public.appv3_loja_destaques USING btree (campo_id);
+CREATE INDEX IF NOT EXISTS appv3_midia_curtidas_perfil_idx ON public.appv3_midia_curtidas USING btree (perfil_id);
 CREATE INDEX IF NOT EXISTS appv3_midias_campo_idx ON public.appv3_midias USING btree (campo_id, publicado_em);
+CREATE INDEX IF NOT EXISTS appv3_midias_campo_tipo_idx ON public.appv3_midias USING btree (campo_id, tipo, publicado_em DESC);
 CREATE INDEX IF NOT EXISTS appv3_mundial_lideres_mundial_idx ON public.appv3_mundial_lideres USING btree (mundial_id);
 CREATE INDEX IF NOT EXISTS appv3_mundial_recursos_mundial_idx ON public.appv3_mundial_recursos USING btree (mundial_id);
 CREATE INDEX IF NOT EXISTS appv3_noticias_campo_idx ON public.appv3_noticias USING btree (campo_id, publicado_em);

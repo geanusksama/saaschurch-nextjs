@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-10T14:25:57.862Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-10T16:46:15.352Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline ccfd6fef1fd0c4cb
+-- Baseline 99d7604a656f993c
 
 -- NOT NULL das colunas sem default.
 -- Falha esperada quando a tabela ja tem linhas com valor nulo:
@@ -219,6 +219,8 @@ alter table "public"."appv3_lideranca" alter column "campo_id" set not null;
 alter table "public"."appv3_lideranca" alter column "nome" set not null;
 alter table "public"."appv3_loja_destaques" alter column "campo_id" set not null;
 alter table "public"."appv3_loja_destaques" alter column "titulo" set not null;
+alter table "public"."appv3_midia_curtidas" alter column "midia_id" set not null;
+alter table "public"."appv3_midia_curtidas" alter column "perfil_id" set not null;
 alter table "public"."appv3_midias" alter column "campo_id" set not null;
 alter table "public"."appv3_midias" alter column "tipo" set not null;
 alter table "public"."appv3_midias" alter column "titulo" set not null;

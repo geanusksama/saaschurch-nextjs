@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-10T14:25:57.862Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-10T16:46:15.353Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline ccfd6fef1fd0c4cb
+-- Baseline 99d7604a656f993c
 
 -- DEFAULT das colunas em tabelas que ja existem.
 -- Reafirma o default de todas elas: e idempotente e cobre o caso de um
@@ -323,6 +323,7 @@ alter table "public"."appv3_loja_destaques" alter column "id" set default gen_ra
 alter table "public"."appv3_loja_destaques" alter column "cta" set default 'Ver coleção'::character varying;
 alter table "public"."appv3_loja_destaques" alter column "ativo" set default true;
 alter table "public"."appv3_loja_destaques" alter column "ordem" set default 0;
+alter table "public"."appv3_midia_curtidas" alter column "criado_em" set default now();
 alter table "public"."appv3_midias" alter column "id" set default gen_random_uuid();
 alter table "public"."appv3_midias" alter column "duracao_seg" set default 0;
 alter table "public"."appv3_midias" alter column "publicado_em" set default CURRENT_DATE;

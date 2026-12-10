@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-10T14:25:57.866Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-10T16:46:15.357Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline ccfd6fef1fd0c4cb
+-- Baseline 99d7604a656f993c
 
 -- Grants para os roles do Supabase
 grant usage on schema "public" to "anon";
@@ -188,6 +188,9 @@ grant delete, insert, references, select, trigger, truncate, update on table "pu
 grant select on table "public"."appv3_loja_destaques" to "anon";
 grant select on table "public"."appv3_loja_destaques" to "authenticated";
 grant delete, insert, references, select, trigger, truncate, update on table "public"."appv3_loja_destaques" to "service_role";
+grant delete, insert, references, select, trigger, truncate, update on table "public"."appv3_midia_curtidas" to "anon";
+grant delete, insert, references, select, trigger, truncate, update on table "public"."appv3_midia_curtidas" to "authenticated";
+grant delete, insert, references, select, trigger, truncate, update on table "public"."appv3_midia_curtidas" to "service_role";
 grant select on table "public"."appv3_midias" to "anon";
 grant select on table "public"."appv3_midias" to "authenticated";
 grant delete, insert, references, select, trigger, truncate, update on table "public"."appv3_midias" to "service_role";

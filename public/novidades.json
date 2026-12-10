@@ -3,6 +3,15 @@
   "versoes": [
     {
       "data": "2026-12-10",
+      "titulo": "App: curtidas, encaminhar e séries nos Cultos",
+      "itens": [
+        "Mobile → Cultos: o campo \"Série\" agora organiza o app. Vídeos, shorts e devocionais da mesma série aparecem juntos numa fileira, com \"Ver tudo\".",
+        "No app, cada vídeo, short e devocional tem o coração de curtir (com o total) e o botão de encaminhar, com uma mensagem que a pessoa pode editar antes de mandar.",
+        "A aba Cultos do app carrega aos poucos (de 12 em 12), mantém as abas no topo e mostra shorts em grade, mosaico ou lista."
+      ]
+    },
+    {
+      "data": "2026-12-10",
       "titulo": "Quero participar de ministério: aviso ao telefone certo",
       "itens": [
         "Quando o líder do ministério está com o celular em branco na ficha, o pedido \"Quero participar\" feito pelo app passa a ir para o telefone do ministério, como o app informa à pessoa."

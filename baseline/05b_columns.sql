@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-10T14:25:57.860Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-10T16:46:15.350Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline ccfd6fef1fd0c4cb
+-- Baseline 99d7604a656f993c
 
 -- Colunas: acrescenta o que faltar em tabelas ja existentes
 
@@ -740,6 +740,9 @@ alter table "public"."appv3_loja_destaques" add column if not exists "cta" chara
 alter table "public"."appv3_loja_destaques" add column if not exists "categoria" character varying(60);
 alter table "public"."appv3_loja_destaques" add column if not exists "ativo" boolean default true not null;
 alter table "public"."appv3_loja_destaques" add column if not exists "ordem" integer default 0 not null;
+alter table "public"."appv3_midia_curtidas" add column if not exists "midia_id" uuid;
+alter table "public"."appv3_midia_curtidas" add column if not exists "perfil_id" uuid;
+alter table "public"."appv3_midia_curtidas" add column if not exists "criado_em" timestamp with time zone default now() not null;
 alter table "public"."appv3_midias" add column if not exists "id" uuid default gen_random_uuid() not null;
 alter table "public"."appv3_midias" add column if not exists "campo_id" uuid;
 alter table "public"."appv3_midias" add column if not exists "tipo" character varying(10);

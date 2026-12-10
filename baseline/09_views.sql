@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-10T14:25:57.864Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-10T16:46:15.356Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline ccfd6fef1fd0c4cb
+-- Baseline 99d7604a656f993c
 
 -- Views e materialized views
 create or replace view "public"."pastoral_timeline" as

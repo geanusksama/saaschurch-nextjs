@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-10T14:25:57.858Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-10T16:46:15.349Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline ccfd6fef1fd0c4cb
+-- Baseline 99d7604a656f993c
 
 -- Funcoes e procedures
 set check_function_bodies = false;
@@ -302,6 +302,18 @@ END;
 $function$
 ;
 
+CREATE OR REPLACE FUNCTION public.appv3__midia_json(m appv3_midias, p_perfil uuid)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select to_jsonb(m) || jsonb_build_object(
+    'curtidas', (select count(*) from public.appv3_midia_curtidas c where c.midia_id = m.id),
+    'curti', exists (select 1 from public.appv3_midia_curtidas c where c.midia_id = m.id and c.perfil_id = p_perfil))
+$function$
+;
+
 CREATE OR REPLACE FUNCTION public.appv3_alerta_status()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -561,6 +573,29 @@ begin
          atualizado_em = now()
   returning * into p;
   return p;
+end $function$
+;
+
+CREATE OR REPLACE FUNCTION public.appv3_curtir_midia(p_midia uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare p public.appv3_perfis; v_curti boolean;
+begin
+  select * into p from public.appv3_perfis where id = public.appv3_exigir_aprovado();
+  if p.id is null then raise exception 'NAO_APROVADO'; end if;
+  if not exists (select 1 from public.appv3_midias where id = p_midia and campo_id = p.campo_id and publicado) then
+    raise exception 'Mídia não encontrada';
+  end if;
+  delete from public.appv3_midia_curtidas where midia_id = p_midia and perfil_id = p.id;
+  v_curti := not found;
+  if v_curti then
+    insert into public.appv3_midia_curtidas (midia_id, perfil_id) values (p_midia, p.id) on conflict do nothing;
+  end if;
+  return jsonb_build_object('curti', v_curti,
+    'curtidas', (select count(*) from public.appv3_midia_curtidas where midia_id = p_midia));
 end $function$
 ;
 
@@ -1026,6 +1061,53 @@ AS $function$
 $function$
 ;
 
+CREATE OR REPLACE FUNCTION public.appv3_midias_lista(p_tipo text, p_serie text DEFAULT NULL::text, p_limite integer DEFAULT 12, p_offset integer DEFAULT 0)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare p public.appv3_perfis;
+begin
+  select * into p from public.appv3_perfis where id = public.appv3_exigir_aprovado();
+  if p.id is null then return '[]'::jsonb; end if;
+  return coalesce((
+    select jsonb_agg(public.appv3__midia_json(m, p.id) order by m.publicado_em desc, m.criado_em desc, m.id)
+      from (select * from public.appv3_midias m
+             where m.campo_id = p.campo_id and m.publicado and m.tipo = upper(p_tipo)
+               and (p_serie is null or m.serie = p_serie)
+             order by m.publicado_em desc, m.criado_em desc, m.id
+             limit least(greatest(coalesce(p_limite, 12), 1), 50) offset greatest(coalesce(p_offset, 0), 0)) m
+  ), '[]'::jsonb);
+end $function$
+;
+
+CREATE OR REPLACE FUNCTION public.appv3_midias_series(p_tipo text, p_por_serie integer DEFAULT 10)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare p public.appv3_perfis;
+begin
+  select * into p from public.appv3_perfis where id = public.appv3_exigir_aprovado();
+  if p.id is null then return '[]'::jsonb; end if;
+  return coalesce((
+    select jsonb_agg(jsonb_build_object('serie', s.serie, 'total', s.total, 'itens', (
+             select coalesce(jsonb_agg(public.appv3__midia_json(m, p.id) order by m.publicado_em desc, m.criado_em desc, m.id), '[]'::jsonb)
+               from (select * from public.appv3_midias m
+                      where m.campo_id = p.campo_id and m.publicado and m.tipo = upper(p_tipo) and m.serie = s.serie
+                      order by m.publicado_em desc, m.criado_em desc, m.id
+                      limit least(greatest(coalesce(p_por_serie, 10), 1), 20)) m))
+           order by s.ultima desc)
+      from (select m.serie, count(*) total, max(m.publicado_em) ultima
+              from public.appv3_midias m
+             where m.campo_id = p.campo_id and m.publicado and m.tipo = upper(p_tipo) and nullif(trim(m.serie), '') is not null
+             group by m.serie order by max(m.publicado_em) desc limit 8) s
+  ), '[]'::jsonb);
+end $function$
+;
+
 CREATE OR REPLACE FUNCTION public.appv3_minha_igreja()
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -1084,12 +1166,12 @@ begin
       select distinct on (lower(mi.name)) jsonb_build_object(
         'id', mi.id, 'nome', mi.name, 'descricao', mi.description, 'cor', mi.color, 'icone', mi.icon,
         'lider', lm.full_name, 'lider_foto', lm.photo_url,
-        'lider_contato', length(regexp_replace(coalesce(nullif(lm.mobile, ''), nullif(lm.phone, ''), mi.phone, ''), '\D', '', 'g')) >= 10,
+        'lider_contato', length(regexp_replace(coalesce(nullif(lm.mobile, ''), nullif(lm.phone, ''), nullif(mi.phone, ''), ''), '\D', '', 'g')) >= 10,
         'publico', inf.publico, 'agenda', inf.agenda, 'imagem_url', inf.imagem_url) x
       from public.ministries mi
       left join public.churches c on c.id = mi.church_id
       left join public.regionais r on r.id = c.regional_id
-      left join public.members lm on lm.id = mi.leader_id
+      left join public.members lm on lm.id = mi.leader_id and lm.deleted_at is null
       left join public.appv3_ministerio_info inf on inf.ministry_id = mi.id
       where mi.is_active and mi.deleted_at is null
         and (mi.campo_id = p.campo_id or r.campo_id = p.campo_id)

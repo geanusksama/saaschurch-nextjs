@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-10T14:25:57.856Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-10T16:46:15.346Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline ccfd6fef1fd0c4cb
+-- Baseline 99d7604a656f993c
 
 -- Extensions
 create schema if not exists extensions;

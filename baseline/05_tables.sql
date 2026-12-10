@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-10T14:25:57.859Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-10T16:46:15.349Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline ccfd6fef1fd0c4cb
+-- Baseline 99d7604a656f993c
 
 -- Tabelas (colunas, defaults, not null, identity, generated)
 
@@ -930,6 +930,12 @@ create table if not exists "public"."appv3_loja_destaques" (
   "categoria" character varying(60),
   "ativo" boolean default true not null,
   "ordem" integer default 0 not null
+);
+
+create table if not exists "public"."appv3_midia_curtidas" (
+  "midia_id" uuid not null,
+  "perfil_id" uuid not null,
+  "criado_em" timestamp with time zone default now() not null
 );
 
 create table if not exists "public"."appv3_midias" (
