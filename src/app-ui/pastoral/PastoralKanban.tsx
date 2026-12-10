@@ -1239,13 +1239,13 @@ export default function PastoralKanban() {
         <div className="mt-3 pt-3 border-t border-slate-100">
           <div className="flex flex-wrap items-center gap-2">
               {/* Search */}
-              <div className="relative flex-1 min-w-0">
+              <div className="relative w-full sm:w-56 shrink-0">
                 <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Buscar pessoa, título..."
-                  className="pl-9 pr-3 py-1.5 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 w-full sm:w-44"
+                  className="pl-9 pr-3 py-1.5 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 w-full"
                 />
               </div>
               {/* Type */}

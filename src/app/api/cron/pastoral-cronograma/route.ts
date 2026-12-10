@@ -7,6 +7,7 @@ import {
   stopFinishedEnrollments,
   type JourneyRow,
 } from '@/lib/pastoralJourneyService'
+import { integrarSolicitacoesApp } from '@/lib/mobile/integrarSolicitacoesApp'
 
 /**
  * GET /api/cron/pastoral-cronograma
@@ -31,6 +32,15 @@ export async function GET(req: NextRequest) {
   const autorizado = !!secret && (authHeader === `Bearer ${secret}` || cronHeader === secret)
   if (!autorizado) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
+  }
+
+  // 0. o que chegou do app vira card no pipeline / pedido de membresia / aviso ao líder
+  let app: Awaited<ReturnType<typeof integrarSolicitacoesApp>> | { erro: string }
+  try {
+    app = await integrarSolicitacoesApp()
+  } catch (err) {
+    console.error('[cron/pastoral-cronograma] integração do app falhou', err)
+    app = { erro: err instanceof Error ? err.message : String(err) }
   }
 
   // 1. devolve à fila o que ficou preso em "sending" (execução morta no meio)
@@ -62,5 +72,5 @@ export async function GET(req: NextRequest) {
   // 4. dispara o que venceu, no ritmo das instâncias
   const summary = await processJourneyTick({ maxMs: 40_000 })
 
-  return NextResponse.json({ ok: true, requeued, stopped, adopted, ...summary })
+  return NextResponse.json({ ok: true, app, requeued, stopped, adopted, ...summary })
 }

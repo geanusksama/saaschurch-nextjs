@@ -6,7 +6,7 @@ import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { hojeBR, type ClienteAsaas } from './api';
 import { ipDe } from './appAuth';
-import { Recusado, bandeiraLegivel, meioDoCartao, n2, pessoaDoPerfil, proximaData, type CartaoDoApp, type ExtrasTitular } from './servico';
+import { MSG_VALOR_MINIMO, Recusado, VALOR_MINIMO, bandeiraLegivel, meioDoCartao, n2, pessoaDoPerfil, proximaData, type CartaoDoApp, type ExtrasTitular } from './servico';
 
 export function extras(corpo: Record<string, unknown>): ExtrasTitular {
   const t = (corpo.titular ?? {}) as Record<string, string>;
@@ -30,7 +30,7 @@ export async function executarAcaoAssinatura(
     await prisma.asaasAssinatura.update({ where: { id }, data: { status: 'CANCELADA', canceladaEm: new Date() } });
   } else if (acao === 'valor') {
     const valor = n2(Number(corpo.valor));
-    if (!(valor >= 5 && valor <= 100_000)) throw new Recusado('Valor mínimo de R$ 5,00.');
+    if (!(valor >= VALOR_MINIMO && valor <= 100_000)) throw new Recusado(MSG_VALOR_MINIMO);
     await api.assinaturas.atualizar(asaasId, { value: valor, updatePendingPayments: true });
     await prisma.asaasAssinatura.update({ where: { id }, data: { valor } });
   } else if (acao === 'cartao') {

@@ -24,6 +24,10 @@ export class FaltaDado extends Error {
 }
 export class Recusado extends Error {}
 
+/** Menor dízimo/oferta (avulso ou mensal): abaixo disso a taxa do Asaas come a cobrança. */
+export const VALOR_MINIMO = 10;
+export const MSG_VALOR_MINIMO = 'Valor mínimo de R$ 10,00.';
+
 /** Estado do pagamento do ponto de vista do app. */
 export type Estado = 'PAGO' | 'PENDENTE' | 'VENCIDO' | 'CANCELADO' | 'ESTORNADO' | 'RECUSADO';
 

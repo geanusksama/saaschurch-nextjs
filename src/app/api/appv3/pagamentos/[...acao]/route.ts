@@ -17,15 +17,18 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { cancelarIngressosDoPedido } from '@/lib/mobile/recursosServidor';
 import { apiDaConfig, configDoCampo } from '@/lib/asaas/config';
+import { AsaasErro } from '@/lib/asaas/api';
 import { ipDe, perfilDoToken, respostaDeErro, type PerfilApp } from '@/lib/asaas/appAuth';
 import { executarAcaoAssinatura, extras } from '@/lib/asaas/assinaturas';
 import {
   ROTULO_CICLO, atualizarDoAsaas, bandeiraLegivel, cobrarCartao, cobrarPix, estadoDe, faltaParaCartao, garantirCliente,
-  meioDoCartao, n2, pessoaDoPerfil, pixAberto, proximaData, registrarMensalidade, Recusado,
+  FaltaDado, MSG_VALOR_MINIMO, VALOR_MINIMO, meioDoCartao, n2, pessoaDoPerfil, pixAberto, proximaData, registrarMensalidade, Recusado,
   type CartaoDoApp,
 } from '@/lib/asaas/servico';
 
 export const dynamic = 'force-dynamic';
+
+
 type P = { params: Promise<{ acao: string[] }> };
 
 const CORS = {
@@ -113,6 +116,35 @@ async function pagarContribuicao(req: NextRequest, perfil: PerfilApp, corpo: Rec
   const contrib = await prisma.appV3Contribuicao.findFirst({ where: { id: String(corpo.contribuicaoId ?? ''), perfilId: perfil.id } });
   if (!contrib) throw new Recusado('Contribuição não encontrada.');
   if (contrib.status !== 'AGUARDANDO_CONFERENCIA') throw new Recusado('Esta contribuição já foi concluída.');
+  // Sem cobrança criada no Asaas, a contribuição não pode ficar "em conferência" no histórico.
+  const cancelarSemCobranca = async () => {
+    const cobrancas = await prisma.asaasCobranca.count({ where: { contribuicaoId: contrib.id } });
+    if (!cobrancas) await prisma.appV3Contribuicao.update({ where: { id: contrib.id }, data: { status: 'CANCELADA' } });
+  };
+  if (n2(contrib.valor) < VALOR_MINIMO) {
+    await cancelarSemCobranca();
+    throw new Recusado(MSG_VALOR_MINIMO);
+  }
+  try {
+    return await cobrarContribuicao(req, perfil, corpo, metodo, contrib);
+  } catch (e) {
+    // Só cancela o que com certeza não virou cobrança: Asaas recusou (4xx), faltou dado
+    // (o app cria outra contribuição ao tentar de novo) ou o Pix não está ativo. Falha de
+    // rede/5xx não cancela: a cobrança pode ter nascido no Asaas e o webhook ainda chega.
+    // Cartão recusado já vira RECUSADA lá dentro.
+    const st = e instanceof AsaasErro ? e.status : undefined;
+    const definitivo = e instanceof Recusado || e instanceof FaltaDado || (st !== undefined && st >= 400 && st < 500);
+    if (metodo !== 'PIX' || !definitivo) throw e;
+    const atual = await prisma.appV3Contribuicao.findUnique({ where: { id: contrib.id }, select: { status: true } }).catch(() => null);
+    if (atual?.status === 'AGUARDANDO_CONFERENCIA') await cancelarSemCobranca().catch(() => undefined);
+    throw e;
+  }
+}
+
+async function cobrarContribuicao(
+  req: NextRequest, perfil: PerfilApp, corpo: Record<string, unknown>, metodo: 'PIX' | 'CARTAO',
+  contrib: NonNullable<Awaited<ReturnType<typeof prisma.appV3Contribuicao.findFirst>>>,
+) {
   const { config: c, api } = await exigir(perfil, metodo);
   const pessoa = await pessoaDoPerfil(perfil.id, extras(corpo));
   const valor = n2(contrib.valor);
@@ -236,7 +268,7 @@ async function assinar(req: NextRequest, perfil: PerfilApp, corpo: Record<string
   if (!c.recorrenciaAtiva) throw new Recusado('Contribuição recorrente não está ativa neste campo.');
   const tipo = corpo.tipo === 'OFERTA' ? 'OFERTA' : 'DIZIMO';
   const valor = n2(Number(corpo.valor));
-  if (!(valor >= 5 && valor <= 100_000)) throw new Recusado('Valor mínimo de R$ 5,00.');
+  if (!(valor >= VALOR_MINIMO && valor <= 100_000)) throw new Recusado(MSG_VALOR_MINIMO);
   const dia = Number(corpo.dia) || undefined;
   if (dia && (dia < 1 || dia > 28)) throw new Recusado('Escolha um dia entre 1 e 28.');
   const pessoa = await pessoaDoPerfil(perfil.id, extras(corpo));

@@ -2,6 +2,16 @@
   "_comoUsar": "Lista exibida na telinha 'Nova versão disponível' (src/components/pwa/ServiceWorkerRegister.tsx). A cada versão, acrescente uma entrada NO TOPO com a data e o que mudou, em linguagem simples para quem usa o sistema. A telinha mostra só a primeira entrada.",
   "versoes": [
     {
+      "data": "2026-12-09",
+      "titulo": "Pedidos do app chegam às telas do sistema",
+      "itens": [
+        "Atendimento pastoral pedido no app vira card em POR FAZER no Pipeline de Atendimento Pastoral; ao concluir ou cancelar o card, a pessoa é avisada no app.",
+        "\"Quero ser membro\" pelo app entra em Secretaria → Quero ser Membro e a pessoa recebe no WhatsApp o link da ficha.",
+        "Pedido para entrar em GF ou ministério avisa o líder pelo WhatsApp; a aprovação continua em Mobile → Secretaria.",
+        "Dízimo e oferta pelo app: valor mínimo de R$ 10,00, e Pix recusado pelo banco não fica mais \"em conferência\"."
+      ]
+    },
+    {
       "data": "2026-12-08",
       "titulo": "Datas comemorativas: tema de Natal na home e no sistema",
       "itens": [
