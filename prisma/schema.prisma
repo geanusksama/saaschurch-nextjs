@@ -6290,5 +6290,6 @@ model AppV3EbdPresenca {
   @@unique([turmaId, perfilId, data], map: "appv3_ebd_presencas_turma_perfil_data_key")
   @@index([turmaId, data], map: "appv3_ebd_presencas_turma_data_idx")
   @@index([perfilId], map: "appv3_ebd_presencas_perfil_idx")
+  /// Índice parcial appv3_ebd_presencas_licao_idx (licao_id where not null) fica só no SQL.
   @@map("appv3_ebd_presencas")
 }

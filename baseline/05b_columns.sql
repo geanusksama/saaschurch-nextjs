@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-10T18:17:56.431Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-10T18:55:21.319Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline a9ea9eea8ae9c126
+-- Baseline 48002c7281ecd5ec
 
 -- Colunas: acrescenta o que faltar em tabelas ja existentes
 

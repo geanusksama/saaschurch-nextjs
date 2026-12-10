@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-10T18:17:56.428Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-10T18:55:21.316Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline a9ea9eea8ae9c126
+-- Baseline 48002c7281ecd5ec
 
 -- Tipos customizados
 do $$ begin create type "public"."app_media_audience_scope" as enum ('headquarters', 'church');

@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-10T18:17:56.438Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-10T18:55:21.326Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline a9ea9eea8ae9c126
+-- Baseline 48002c7281ecd5ec
 
 -- Triggers
 drop trigger if exists "trg_app_cart_items_campo_id" on "public"."app_cart_items";

@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-10T18:17:56.440Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-10T18:55:21.328Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline a9ea9eea8ae9c126
+-- Baseline 48002c7281ecd5ec
 
 -- Carimbo da versao do baseline aplicada neste banco.
 -- Usado pelo painel para detectar instancias desatualizadas.
@@ -11,7 +11,7 @@ create table if not exists public._painelchurch_baseline (
   applied_at timestamptz not null default now()
 );
 insert into public._painelchurch_baseline (id, version, generated_at, applied_at)
-values (true, 'a9ea9eea8ae9c126', '2026-12-10T18:17:56.418Z', now())
+values (true, '48002c7281ecd5ec', '2026-12-10T18:55:21.299Z', now())
 on conflict (id) do update set version = excluded.version,
   generated_at = excluded.generated_at, applied_at = now();
 grant select on public._painelchurch_baseline to anon, authenticated, service_role;

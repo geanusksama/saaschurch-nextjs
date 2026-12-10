@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-10T18:17:56.437Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-10T18:55:21.326Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline a9ea9eea8ae9c126
+-- Baseline 48002c7281ecd5ec
 
 -- Indexes (exceto os criados por constraints)
 CREATE INDEX IF NOT EXISTS app_events_campo_id_status_idx ON public.app_events USING btree (campo_id, status);
@@ -15,6 +15,7 @@ CREATE INDEX IF NOT EXISTS appv3_convite_modelos_campo_idx ON public.appv3_convi
 CREATE INDEX IF NOT EXISTS appv3_dispositivos_perfil_idx ON public.appv3_dispositivos USING btree (perfil_id);
 CREATE INDEX IF NOT EXISTS appv3_ebd_licoes_campo_idx ON public.appv3_ebd_licoes USING btree (campo_id, data);
 CREATE INDEX IF NOT EXISTS appv3_ebd_matriculas_perfil_idx ON public.appv3_ebd_matriculas USING btree (perfil_id);
+CREATE INDEX IF NOT EXISTS appv3_ebd_presencas_licao_idx ON public.appv3_ebd_presencas USING btree (licao_id) WHERE (licao_id IS NOT NULL);
 CREATE INDEX IF NOT EXISTS appv3_ebd_presencas_perfil_idx ON public.appv3_ebd_presencas USING btree (perfil_id);
 CREATE INDEX IF NOT EXISTS appv3_ebd_presencas_turma_data_idx ON public.appv3_ebd_presencas USING btree (turma_id, data);
 CREATE INDEX IF NOT EXISTS appv3_ebd_turmas_campo_idx ON public.appv3_ebd_turmas USING btree (campo_id);

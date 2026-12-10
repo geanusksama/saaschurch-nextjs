@@ -1,6 +1,6 @@
 {
-  "version": "a9ea9eea8ae9c126",
-  "generatedAt": "2026-12-10T18:17:56.440Z",
+  "version": "48002c7281ecd5ec",
+  "generatedAt": "2026-12-10T18:55:21.328Z",
   "schemas": [
     "public",
     "app"
@@ -48,7 +48,7 @@
     },
     {
       "file": "08_indexes.sql",
-      "bytes": 84843
+      "bytes": 84983
     },
     {
       "file": "09_views.sql",

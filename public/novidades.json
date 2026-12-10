@@ -3,6 +3,13 @@
   "versoes": [
     {
       "data": "2026-12-10",
+      "titulo": "Diário da EBD mais rápido ao excluir lições",
+      "itens": [
+        "Mobile → EBD e jogos → Lições: excluir uma lição continua rápido mesmo com muitos registros de presença no Diário da EBD."
+      ]
+    },
+    {
+      "data": "2026-12-10",
       "titulo": "Avisos chegam no celular mesmo com o app fechado",
       "itens": [
         "Os avisos de Mobile → Avisos e notificações (e os avisos individuais da secretaria, EBD e pagamentos) passam a chegar como notificação no celular mesmo com o app fechado, em até 1 minuto. Vale para quem estiver com a versão 18 do app."

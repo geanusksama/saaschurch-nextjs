@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-10T18:17:56.435Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-10T18:55:21.324Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline a9ea9eea8ae9c126
+-- Baseline 48002c7281ecd5ec
 
 -- Foreign keys (aplicadas depois de todas as tabelas)
 do $$ begin alter table "public"."ai_agent_users" add constraint "ai_agent_users_agent_id_fkey" FOREIGN KEY (agent_id) REFERENCES ai_agents(id) ON DELETE CASCADE;
