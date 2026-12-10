@@ -8,6 +8,7 @@ import {
   type JourneyRow,
 } from '@/lib/pastoralJourneyService'
 import { integrarSolicitacoesApp } from '@/lib/mobile/integrarSolicitacoesApp'
+import { enviarPushPendentes } from '@/lib/mobile/pushFcm'
 
 /**
  * GET /api/cron/pastoral-cronograma
@@ -43,6 +44,15 @@ export async function GET(req: NextRequest) {
     app = { erro: err instanceof Error ? err.message : String(err) }
   }
 
+  // 0b. avisos do app (sino) também vão por push aos celulares, mesmo com o app fechado
+  let push: Awaited<ReturnType<typeof enviarPushPendentes>> | { erro: string }
+  try {
+    push = await enviarPushPendentes()
+  } catch (err) {
+    console.error('[cron/pastoral-cronograma] push do app falhou', err)
+    push = { erro: err instanceof Error ? err.message : String(err) }
+  }
+
   // 1. devolve à fila o que ficou preso em "sending" (execução morta no meio)
   const requeued = await requeueStaleSends()
 
@@ -72,5 +82,5 @@ export async function GET(req: NextRequest) {
   // 4. dispara o que venceu, no ritmo das instâncias
   const summary = await processJourneyTick({ maxMs: 40_000 })
 
-  return NextResponse.json({ ok: true, app, requeued, stopped, adopted, ...summary })
+  return NextResponse.json({ ok: true, app, push, requeued, stopped, adopted, ...summary })
 }

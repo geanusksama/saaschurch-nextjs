@@ -4700,6 +4700,7 @@ model AppV3Perfil {
   paesGravados       AppV3PaoDiario[]
   ebdPresencas       AppV3EbdPresenca[]
   midiaCurtidas      AppV3MidiaCurtida[]
+  dispositivos       AppV3Dispositivo[]
 
   @@index([campoId], map: "appv3_perfis_campo_idx")
   @@index([churchId], map: "appv3_perfis_church_idx")
@@ -4878,6 +4879,21 @@ model AppV3Midia {
   @@index([campoId, publicadoEm], map: "appv3_midias_campo_idx")
   @@index([campoId, tipo, publicadoEm(sort: Desc)], map: "appv3_midias_campo_tipo_idx")
   @@map("appv3_midias")
+}
+
+/// Celular de uma pessoa do app para o push (token do Firebase Cloud Messaging).
+/// Gravado só por appv3_registrar_dispositivo / appv3_remover_dispositivo.
+model AppV3Dispositivo {
+  token        String   @id
+  perfilId     String   @map("perfil_id") @db.Uuid
+  plataforma   String   @default("android") @db.VarChar(10)
+  criadoEm     DateTime @default(now()) @map("criado_em") @db.Timestamptz(6)
+  atualizadoEm DateTime @default(now()) @map("atualizado_em") @db.Timestamptz(6)
+
+  perfil AppV3Perfil @relation(fields: [perfilId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([perfilId], map: "appv3_dispositivos_perfil_idx")
+  @@map("appv3_dispositivos")
 }
 
 /// Curtida (coração) de uma pessoa do app numa mídia da aba Cultos. Lida e
@@ -5179,6 +5195,9 @@ model AppV3Notificacao {
   /// Imagem do aviso (ex.: arte do convite para o culto): vira notificação com foto.
   imagemUrl String? @map("imagem_url")
   criadoEm DateTime @default(now()) @map("criado_em") @db.Timestamptz(6)
+  /// Quando foi enviado por push (FCM) aos celulares; nulo = pendente (src/lib/mobile/pushFcm.ts).
+  /// Índice parcial appv3_notificacoes_push_pend_idx (where push_enviado_em is null) fica só no SQL.
+  pushEnviadoEm DateTime? @map("push_enviado_em") @db.Timestamptz(6)
 
   campo    Campo                     @relation(fields: [campoId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   perfil   AppV3Perfil?              @relation(fields: [perfilId], references: [id], onDelete: Cascade, onUpdate: NoAction)

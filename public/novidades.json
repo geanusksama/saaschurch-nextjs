@@ -3,6 +3,13 @@
   "versoes": [
     {
       "data": "2026-12-10",
+      "titulo": "Avisos chegam no celular mesmo com o app fechado",
+      "itens": [
+        "Os avisos de Mobile → Avisos e notificações (e os avisos individuais da secretaria, EBD e pagamentos) passam a chegar como notificação no celular mesmo com o app fechado, em até 1 minuto. Vale para quem estiver com a versão 18 do app."
+      ]
+    },
+    {
+      "data": "2026-12-10",
       "titulo": "Avisos: escrever e lista em abas separadas",
       "itens": [
         "Mobile → Avisos e notificações agora tem duas abas: \"Enviar aviso\", para escolher o modelo e escrever, e \"Avisos enviados\", com a lista. Depois de enviar, a tela abre a lista sozinha."

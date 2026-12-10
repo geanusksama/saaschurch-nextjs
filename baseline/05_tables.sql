@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-10T16:46:15.349Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-10T18:17:56.430Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline 99d7604a656f993c
+-- Baseline a9ea9eea8ae9c126
 
 -- Tabelas (colunas, defaults, not null, identity, generated)
 
@@ -742,6 +742,14 @@ create table if not exists "public"."appv3_convite_modelos" (
   "data_fixa" date
 );
 
+create table if not exists "public"."appv3_dispositivos" (
+  "token" text not null,
+  "perfil_id" uuid not null,
+  "plataforma" character varying(10) default 'android'::character varying not null,
+  "criado_em" timestamp with time zone default now() not null,
+  "atualizado_em" timestamp with time zone default now() not null
+);
+
 create table if not exists "public"."appv3_ebd_licoes" (
   "id" uuid default gen_random_uuid() not null,
   "campo_id" uuid not null,
@@ -1023,7 +1031,8 @@ create table if not exists "public"."appv3_notificacoes" (
   "corpo" text,
   "link" text,
   "criado_em" timestamp with time zone default now() not null,
-  "imagem_url" text
+  "imagem_url" text,
+  "push_enviado_em" timestamp with time zone
 );
 
 create table if not exists "public"."appv3_pao_autores" (

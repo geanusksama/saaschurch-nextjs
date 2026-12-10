@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-10T16:46:15.352Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-10T18:17:56.433Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline 99d7604a656f993c
+-- Baseline a9ea9eea8ae9c126
 
 -- NOT NULL das colunas sem default.
 -- Falha esperada quando a tabela ja tem linhas com valor nulo:
@@ -182,6 +182,8 @@ alter table "public"."appv3_convite_modelos" alter column "rotulo" set not null;
 alter table "public"."appv3_convite_modelos" alter column "titulo" set not null;
 alter table "public"."appv3_convite_modelos" alter column "dia_semana" set not null;
 alter table "public"."appv3_convite_modelos" alter column "hora" set not null;
+alter table "public"."appv3_dispositivos" alter column "token" set not null;
+alter table "public"."appv3_dispositivos" alter column "perfil_id" set not null;
 alter table "public"."appv3_ebd_licoes" alter column "campo_id" set not null;
 alter table "public"."appv3_ebd_licoes" alter column "trimestre" set not null;
 alter table "public"."appv3_ebd_licoes" alter column "numero" set not null;

@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-10T16:46:15.357Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-10T18:17:56.438Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline 99d7604a656f993c
+-- Baseline a9ea9eea8ae9c126
 
 -- Row Level Security
 alter table "public"."_prisma_migrations" enable row level security;
@@ -52,6 +52,7 @@ alter table "public"."appv3_categorias" enable row level security;
 alter table "public"."appv3_codigos_usados" enable row level security;
 alter table "public"."appv3_contribuicoes" enable row level security;
 alter table "public"."appv3_convite_modelos" enable row level security;
+alter table "public"."appv3_dispositivos" enable row level security;
 alter table "public"."appv3_ebd_licoes" enable row level security;
 alter table "public"."appv3_ebd_matriculas" enable row level security;
 alter table "public"."appv3_ebd_presencas" enable row level security;

@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-10T16:46:15.353Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-10T18:17:56.434Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline 99d7604a656f993c
+-- Baseline a9ea9eea8ae9c126
 
 -- DEFAULT das colunas em tabelas que ja existem.
 -- Reafirma o default de todas elas: e idempotente e cobre o caso de um
@@ -263,6 +263,9 @@ alter table "public"."appv3_convite_modelos" alter column "ativo" set default tr
 alter table "public"."appv3_convite_modelos" alter column "titulo_tamanho" set default 104;
 alter table "public"."appv3_convite_modelos" alter column "titulo_peso" set default 700;
 alter table "public"."appv3_convite_modelos" alter column "titulo_linha" set default 1;
+alter table "public"."appv3_dispositivos" alter column "plataforma" set default 'android'::character varying;
+alter table "public"."appv3_dispositivos" alter column "criado_em" set default now();
+alter table "public"."appv3_dispositivos" alter column "atualizado_em" set default now();
 alter table "public"."appv3_ebd_licoes" alter column "id" set default gen_random_uuid();
 alter table "public"."appv3_ebd_licoes" alter column "publicado" set default false;
 alter table "public"."appv3_ebd_matriculas" alter column "id" set default gen_random_uuid();

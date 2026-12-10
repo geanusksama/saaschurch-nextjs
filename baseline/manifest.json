@@ -1,6 +1,6 @@
 {
-  "version": "99d7604a656f993c",
-  "generatedAt": "2026-12-10T16:46:15.358Z",
+  "version": "a9ea9eea8ae9c126",
+  "generatedAt": "2026-12-10T18:17:56.440Z",
   "schemas": [
     "public",
     "app"
@@ -20,35 +20,35 @@
     },
     {
       "file": "04_functions.sql",
-      "bytes": 79416
+      "bytes": 80395
     },
     {
       "file": "05_tables.sql",
-      "bytes": 213462
+      "bytes": 213838
     },
     {
       "file": "05b_columns.sql",
-      "bytes": 483648
+      "bytes": 484334
     },
     {
       "file": "05c_notnull.sql",
-      "bytes": 87069
+      "bytes": 87227
     },
     {
       "file": "05d_defaults.sql",
-      "bytes": 150859
+      "bytes": 151145
     },
     {
       "file": "06_constraints.sql",
-      "bytes": 125180
+      "bytes": 125394
     },
     {
       "file": "07_foreign_keys.sql",
-      "bytes": 211780
+      "bytes": 212054
     },
     {
       "file": "08_indexes.sql",
-      "bytes": 84586
+      "bytes": 84843
     },
     {
       "file": "09_views.sql",
@@ -60,11 +60,11 @@
     },
     {
       "file": "11_rls_policies.sql",
-      "bytes": 183605
+      "bytes": 183674
     },
     {
       "file": "12_grants.sql",
-      "bytes": 131650
+      "bytes": 132021
     },
     {
       "file": "13_storage.sql",

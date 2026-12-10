@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-10T16:46:15.350Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-10T18:17:56.431Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline 99d7604a656f993c
+-- Baseline a9ea9eea8ae9c126
 
 -- Colunas: acrescenta o que faltar em tabelas ja existentes
 
@@ -595,6 +595,11 @@ alter table "public"."appv3_convite_modelos" add column if not exists "titulo_ta
 alter table "public"."appv3_convite_modelos" add column if not exists "titulo_peso" smallint default 700 not null;
 alter table "public"."appv3_convite_modelos" add column if not exists "titulo_linha" numeric(4,2) default 1 not null;
 alter table "public"."appv3_convite_modelos" add column if not exists "data_fixa" date;
+alter table "public"."appv3_dispositivos" add column if not exists "token" text;
+alter table "public"."appv3_dispositivos" add column if not exists "perfil_id" uuid;
+alter table "public"."appv3_dispositivos" add column if not exists "plataforma" character varying(10) default 'android'::character varying not null;
+alter table "public"."appv3_dispositivos" add column if not exists "criado_em" timestamp with time zone default now() not null;
+alter table "public"."appv3_dispositivos" add column if not exists "atualizado_em" timestamp with time zone default now() not null;
 alter table "public"."appv3_ebd_licoes" add column if not exists "id" uuid default gen_random_uuid() not null;
 alter table "public"."appv3_ebd_licoes" add column if not exists "campo_id" uuid;
 alter table "public"."appv3_ebd_licoes" add column if not exists "trimestre" character varying(30);
@@ -810,6 +815,7 @@ alter table "public"."appv3_notificacoes" add column if not exists "corpo" text;
 alter table "public"."appv3_notificacoes" add column if not exists "link" text;
 alter table "public"."appv3_notificacoes" add column if not exists "criado_em" timestamp with time zone default now() not null;
 alter table "public"."appv3_notificacoes" add column if not exists "imagem_url" text;
+alter table "public"."appv3_notificacoes" add column if not exists "push_enviado_em" timestamp with time zone;
 alter table "public"."appv3_pao_autores" add column if not exists "id" uuid default gen_random_uuid() not null;
 alter table "public"."appv3_pao_autores" add column if not exists "campo_id" uuid;
 alter table "public"."appv3_pao_autores" add column if not exists "perfil_id" uuid;

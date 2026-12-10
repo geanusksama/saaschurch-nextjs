@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-10T16:46:15.349Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-10T18:17:56.430Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline 99d7604a656f993c
+-- Baseline a9ea9eea8ae9c126
 
 -- Funcoes e procedures
 set check_function_bodies = false;
@@ -1282,6 +1282,32 @@ begin
 end $function$
 ;
 
+CREATE OR REPLACE FUNCTION public.appv3_registrar_dispositivo(p_token text, p_plataforma text DEFAULT 'android'::text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare v_perfil uuid := public.appv3_exigir_aprovado();
+begin
+  if v_perfil is null or coalesce(trim(p_token), '') = '' or length(p_token) > 4096 then return; end if;
+  insert into public.appv3_dispositivos (token, perfil_id, plataforma)
+  values (p_token, v_perfil, left(coalesce(nullif(p_plataforma, ''), 'android'), 10))
+  on conflict (token) do update set perfil_id = excluded.perfil_id, plataforma = excluded.plataforma, atualizado_em = now();
+end $function$
+;
+
+CREATE OR REPLACE FUNCTION public.appv3_remover_dispositivo(p_token text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  delete from public.appv3_dispositivos where token = p_token and perfil_id = public.appv3_meu_perfil_id();
+end $function$
+;
+
 CREATE OR REPLACE FUNCTION public.appv3_solicitacoes_preencher()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -1779,6 +1805,30 @@ END;
 $function$
 ;
 
+CREATE OR REPLACE FUNCTION public.fn_register_app_user(p_user_id uuid, p_email text, p_nome text, p_headquarters_id uuid, p_is_member boolean DEFAULT false)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+AS $function$
+DECLARE
+  v_id uuid;
+  v_existing uuid;
+BEGIN
+  -- Evita duplicatas: se já existe registro para esse user_id, retorna o existente
+  SELECT id INTO v_existing FROM app_cadastros WHERE user_id = p_user_id LIMIT 1;
+  IF v_existing IS NOT NULL THEN
+    RETURN jsonb_build_object('id', v_existing, 'already_exists', true);
+  END IF;
+
+  INSERT INTO app_cadastros (user_id, email, nome, headquarters_id, is_member, status)
+  VALUES (p_user_id, p_email, p_nome, p_headquarters_id, p_is_member, 'PENDENTE')
+  RETURNING id INTO v_id;
+
+  RETURN jsonb_build_object('id', v_id, 'already_exists', false);
+END;
+$function$
+;
+
 CREATE OR REPLACE FUNCTION public.fn_register_app_user(p_user_id uuid, p_email text, p_nome text DEFAULT ''::text, p_headquarters_id uuid DEFAULT NULL::uuid, p_is_member boolean DEFAULT false, p_campo_id uuid DEFAULT NULL::uuid)
  RETURNS void
  LANGUAGE plpgsql
@@ -1823,30 +1873,6 @@ BEGIN
         campo_id        = COALESCE(EXCLUDED.campo_id,        app_cadastros.campo_id),
         campo_name      = CASE WHEN EXCLUDED.campo_name <> '' THEN EXCLUDED.campo_name ELSE app_cadastros.campo_name END,
         updated_at      = now();
-END;
-$function$
-;
-
-CREATE OR REPLACE FUNCTION public.fn_register_app_user(p_user_id uuid, p_email text, p_nome text, p_headquarters_id uuid, p_is_member boolean DEFAULT false)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
-AS $function$
-DECLARE
-  v_id uuid;
-  v_existing uuid;
-BEGIN
-  -- Evita duplicatas: se já existe registro para esse user_id, retorna o existente
-  SELECT id INTO v_existing FROM app_cadastros WHERE user_id = p_user_id LIMIT 1;
-  IF v_existing IS NOT NULL THEN
-    RETURN jsonb_build_object('id', v_existing, 'already_exists', true);
-  END IF;
-
-  INSERT INTO app_cadastros (user_id, email, nome, headquarters_id, is_member, status)
-  VALUES (p_user_id, p_email, p_nome, p_headquarters_id, p_is_member, 'PENDENTE')
-  RETURNING id INTO v_id;
-
-  RETURN jsonb_build_object('id', v_id, 'already_exists', false);
 END;
 $function$
 ;

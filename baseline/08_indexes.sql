@@ -1,6 +1,6 @@
--- Gerado por scripts/dump-baseline.mjs em 2026-12-10T16:46:15.356Z
+-- Gerado por scripts/dump-baseline.mjs em 2026-12-10T18:17:56.437Z
 -- Origem: saaschurch (estrutura apenas, sem dados de igreja)
--- Baseline 99d7604a656f993c
+-- Baseline a9ea9eea8ae9c126
 
 -- Indexes (exceto os criados por constraints)
 CREATE INDEX IF NOT EXISTS app_events_campo_id_status_idx ON public.app_events USING btree (campo_id, status);
@@ -12,6 +12,7 @@ CREATE INDEX IF NOT EXISTS appv3_contribuicoes_campo_data_idx ON public.appv3_co
 CREATE INDEX IF NOT EXISTS appv3_contribuicoes_campo_idx ON public.appv3_contribuicoes USING btree (campo_id, status);
 CREATE INDEX IF NOT EXISTS appv3_contribuicoes_perfil_idx ON public.appv3_contribuicoes USING btree (perfil_id, criado_em);
 CREATE INDEX IF NOT EXISTS appv3_convite_modelos_campo_idx ON public.appv3_convite_modelos USING btree (campo_id);
+CREATE INDEX IF NOT EXISTS appv3_dispositivos_perfil_idx ON public.appv3_dispositivos USING btree (perfil_id);
 CREATE INDEX IF NOT EXISTS appv3_ebd_licoes_campo_idx ON public.appv3_ebd_licoes USING btree (campo_id, data);
 CREATE INDEX IF NOT EXISTS appv3_ebd_matriculas_perfil_idx ON public.appv3_ebd_matriculas USING btree (perfil_id);
 CREATE INDEX IF NOT EXISTS appv3_ebd_presencas_perfil_idx ON public.appv3_ebd_presencas USING btree (perfil_id);
@@ -41,6 +42,7 @@ CREATE INDEX IF NOT EXISTS appv3_noticias_mundial_idx ON public.appv3_noticias U
 CREATE INDEX IF NOT EXISTS appv3_notificacao_leituras_perfil_idx ON public.appv3_notificacao_leituras USING btree (perfil_id);
 CREATE INDEX IF NOT EXISTS appv3_notificacoes_campo_idx ON public.appv3_notificacoes USING btree (campo_id, criado_em);
 CREATE INDEX IF NOT EXISTS appv3_notificacoes_perfil_idx ON public.appv3_notificacoes USING btree (perfil_id);
+CREATE INDEX IF NOT EXISTS appv3_notificacoes_push_pend_idx ON public.appv3_notificacoes USING btree (criado_em) WHERE (push_enviado_em IS NULL);
 CREATE INDEX IF NOT EXISTS appv3_pao_autores_perfil_idx ON public.appv3_pao_autores USING btree (perfil_id);
 CREATE INDEX IF NOT EXISTS appv3_pao_diario_data_idx ON public.appv3_pao_diario USING btree (campo_id, data);
 CREATE INDEX IF NOT EXISTS appv3_pedido_itens_evento_idx ON public.appv3_pedido_itens USING btree (evento_id);
