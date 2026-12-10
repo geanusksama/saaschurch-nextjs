@@ -3,6 +3,13 @@
   "versoes": [
     {
       "data": "2026-12-10",
+      "titulo": "Avisos: escrever e lista em abas separadas",
+      "itens": [
+        "Mobile → Avisos e notificações agora tem duas abas: \"Enviar aviso\", para escolher o modelo e escrever, e \"Avisos enviados\", com a lista. Depois de enviar, a tela abre a lista sozinha."
+      ]
+    },
+    {
+      "data": "2026-12-10",
       "titulo": "App: curtidas, encaminhar e séries nos Cultos",
       "itens": [
         "Mobile → Cultos: o campo \"Série\" agora organiza o app. Vídeos, shorts e devocionais da mesma série aparecem juntos numa fileira, com \"Ver tudo\".",

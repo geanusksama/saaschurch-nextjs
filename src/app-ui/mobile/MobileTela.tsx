@@ -68,6 +68,8 @@ function Tela({ def }: { def: TelaDef }) {
   // muda quando uma ferramenta de cima grava (importar, modelo, questões): a lista recarrega
   const [versao, setVersao] = useState(0);
   const recarregar = () => setVersao((v) => v + 1);
+  // Avisos: uma aba para escrever e enviar, outra com a lista dos enviados.
+  const [abaAviso, setAbaAviso] = useState<'enviar' | 'enviados'>('enviar');
   return (
     <div className="flex min-h-full flex-col bg-[#f4f6f8] text-slate-900 antialiased dark:bg-slate-900 dark:text-slate-100">
       <CabecalhoMobile titulo={def.titulo} sub={def.sub} />
@@ -82,9 +84,12 @@ function Tela({ def }: { def: TelaDef }) {
       <Abas abas={def.recursos.map((r) => [r, RECURSOS[r].titulo])} atual={aba} onTrocar={setAba} />
       {aba === 'eventos' && <ImportarEventos onImportou={recarregar} />}
       {aba === 'midias' && <ImportarYoutube onImportou={recarregar} />}
-      {aba === 'alertas' && <ModelosAviso onEnviou={recarregar} />}
+      {aba === 'alertas' && (
+        <Abas abas={[['enviar', 'Enviar aviso'], ['enviados', 'Avisos enviados']]} atual={abaAviso} onTrocar={(k) => setAbaAviso(k as 'enviar' | 'enviados')} />
+      )}
+      {aba === 'alertas' && abaAviso === 'enviar' && <ModelosAviso onEnviou={() => { recarregar(); setAbaAviso('enviados'); }} />}
       {aba === 'jogos' && <GerarQuestoes onSalvou={recarregar} />}
-      {aba && <MobileRecurso key={`${aba}-${versao}`} recurso={aba} />}
+      {aba && !(aba === 'alertas' && abaAviso === 'enviar') && <MobileRecurso key={`${aba}-${versao}`} recurso={aba} />}
       </div>
     </div>
   );
