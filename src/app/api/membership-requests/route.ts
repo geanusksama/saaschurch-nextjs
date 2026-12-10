@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { withAuth } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase-admin";
+import { prisma } from "@/lib/prisma";
+import { NENHUM_ID, igrejaDoCampoWhere } from "@/lib/campoAtivo";
 
 function isRestrictedToOwnChurch(user: { profileType: string; roleName?: string | null; churchId?: string | null }) {
   if (user.profileType === "church" && user.churchId) return true;
@@ -29,26 +31,20 @@ export async function GET(req: NextRequest) {
         .select("*, churches!new_member_requests_church_id_fkey(name)")
         .order("created_at", { ascending: false });
 
-      // Enforce field filter
-      if ((user.profileType !== "master" || user.campoId) && user.campoId) {
-        // Since new_member_requests is related to churches, we can query only for churches in the campo.
-        // But for simplicity, we query by church_id of the user if they belong to a church.
-        // Let's filter by church_id if they are a secretary, or if they are regional/campo, filter accordingly.
-      }
+      // Campo ativo filtra tudo, master inclusive (src/lib/campoAtivo.ts): só os
+      // pedidos avaliados por igrejas do campo em que o usuário está.
+      const igrejasDoCampo = await prisma.church.findMany({
+        where: igrejaDoCampoWhere(user),
+        select: { id: true },
+      });
+      const idsDoCampo = igrejasDoCampo.map((c) => c.id);
+      query = query.in("church_id", idsDoCampo.length ? idsDoCampo : [NENHUM_ID]);
 
       if (isRestrictedToOwnChurch(user)) {
         if (!user.churchId) {
           return NextResponse.json([]);
         }
         query = query.eq("church_id", user.churchId);
-      } else if (user.profileType === "campo" && user.campoId) {
-        // Enforce churches belonging to their campo
-        const { data: campoChurches } = await supabaseAdmin
-          .from("churches")
-          .select("id")
-          .eq("regional.campo_id", user.campoId); // wait, nested schema query could fail in supabase direct.
-        // Let's just use raw query on prisma or supabase to get church IDs in campo:
-        // Actually, we can fetch the church IDs in a simpler way or query directly.
       }
 
       if (status !== "all") {

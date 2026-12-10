@@ -2,6 +2,13 @@
   "_comoUsar": "Lista exibida na telinha 'Nova versão disponível' (src/components/pwa/ServiceWorkerRegister.tsx). A cada versão, acrescente uma entrada NO TOPO com a data e o que mudou, em linguagem simples para quem usa o sistema. A telinha mostra só a primeira entrada.",
   "versoes": [
     {
+      "data": "2026-12-10",
+      "titulo": "Quero ser Membro mostra só os pedidos do seu campo",
+      "itens": [
+        "Secretaria → Quero ser Membro: a lista passa a trazer apenas os pedidos das igrejas do campo em que você está (antes apareciam pedidos de outros campos)."
+      ]
+    },
+    {
       "data": "2026-12-09",
       "titulo": "Pedidos do app chegam às telas do sistema",
       "itens": [
