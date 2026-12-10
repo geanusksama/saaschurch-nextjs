@@ -3,6 +3,13 @@
   "versoes": [
     {
       "data": "2026-12-10",
+      "titulo": "Quero participar de ministério: aviso ao telefone certo",
+      "itens": [
+        "Quando o líder do ministério está com o celular em branco na ficha, o pedido \"Quero participar\" feito pelo app passa a ir para o telefone do ministério, como o app informa à pessoa."
+      ]
+    },
+    {
+      "data": "2026-12-10",
       "titulo": "App: Shorts, YouTube no app, Diário da EBD, galeria e notificações",
       "itens": [
         "Mobile → Cultos: mídias do tipo Short (link do YouTube ou do Instagram) e o botão \"Importar do YouTube\", que mostra os últimos vídeos do canal para escolher e publicar. Toda mídia sai com capa (no YouTube, a miniatura do vídeo).",

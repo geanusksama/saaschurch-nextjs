@@ -332,7 +332,9 @@ async function lideresDoGf(id: string, campoId: string | null): Promise<{ nome: 
 /** Líder do ministério (ou o telefone do ministério), só se for do mesmo campo. */
 async function liderDoMinisterio(id: string, campoId: string | null): Promise<{ nome: string; lideres: Lider[] } | null> {
   const rows = await prisma.$queryRawUnsafe<Array<{ ministerio: string; nome: string | null; telefone: string | null; fone_min: string | null }>>(
-    `select mi.name as ministerio, m.full_name as nome, coalesce(nullif(m.mobile, ''), m.phone) as telefone, mi.phone as fone_min
+    // Telefone vazio ('') conta como ausente: cai para o do ministério. Mesma
+    // regra do 'lider_contato' de appv3_ministerios() (o app promete o WhatsApp).
+    `select mi.name as ministerio, m.full_name as nome, coalesce(nullif(m.mobile, ''), nullif(m.phone, '')) as telefone, nullif(mi.phone, '') as fone_min
        from public.ministries mi
        left join public.churches c on c.id = mi.church_id
        left join public.regionais r on r.id = c.regional_id
