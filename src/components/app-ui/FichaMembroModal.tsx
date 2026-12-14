@@ -1,8 +1,9 @@
 import { ChevronLeft, ChevronRight, ChevronDown, IdCard, List, Loader2, Printer, X } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
-import { CAMPOS_PADRAO_FICHA, GRUPOS_FICHA, SECOES_HISTORICO, htmlFichas, imprimirFichas, type HistoricoFicha, type MembroFicha } from '../../lib/impressao/fichaMembro';
+import { CAMPOS_PADRAO_FICHA, FOTO_PADRAO_MM, GRUPOS_FICHA, SECOES_HISTORICO, htmlFichas, imprimirFichas, type HistoricoFicha, type MembroFicha } from '../../lib/impressao/fichaMembro';
 import { apiBase } from '../../lib/apiBase';
 import { Permissao } from '../../lib/permissoes/Permissao';
+import { PreviaFicha } from './PreviaFicha';
 import { CaixaMarcar } from './shared/FiltroColunas';
 
 /** Fichas por impressão: acima disso o navegador sofre com tantas fotos. */
@@ -118,6 +119,7 @@ export function FichaMembroModal({ amostra, total, carregarTodos, impressoPor, o
 }) {
   const [campos, setCampos] = useState<Set<string>>(() => new Set(CAMPOS_PADRAO_FICHA));
   const [foto, setFoto] = useState(true);
+  const [fotoLargura, setFotoLargura] = useState(FOTO_PADRAO_MM);
   const [ocultarVazios, setOcultarVazios] = useState(false);
   const [titulo, setTitulo] = useState<'topo' | 'meio'>('meio');
   const [abertos, setAbertos] = useState<Set<string>>(() => new Set());
@@ -189,7 +191,7 @@ export function FichaMembroModal({ amostra, total, carregarTodos, impressoPor, o
       const todos = [...(carregarTodos ? await carregarTodos() : amostra)].sort((a, b) => a.fullName.localeCompare(b.fullName, 'pt-BR'));
       const lote = todos.slice(parte * FICHAS_POR_PARTE, (parte + 1) * FICHAS_POR_PARTE);
       if (!lote.length) throw new Error('Nenhum membro para imprimir.');
-      await imprimirFichas(lote, comHistorico ? { ...opcoes, historico: { porMembro: await buscarHistorico(lote.map((m) => m.id)), secoes } } : opcoes);
+      await imprimirFichas(lote, comHistorico ? { ...opcoes, historico: { porMembro: await buscarHistorico(lote.map((m) => m.id)), secoes } } : opcoes, fotoLargura);
       onImprimiu(lote.length);
     } catch (e) {
       setErro(e instanceof Error ? e.message : 'Não foi possível preparar as fichas.');
@@ -291,10 +293,7 @@ export function FichaMembroModal({ amostra, total, carregarTodos, impressoPor, o
               <ChevronRight className="h-4 w-4" />
             </button>
           </div>
-          {/* Folha A4 (794 x 1123 px) reduzida para caber no modal. */}
-          <div className="h-[449px] w-[318px] flex-none overflow-hidden bg-white shadow-md md:h-[674px] md:w-[476px]">
-            <iframe title="Prévia da ficha" sandbox="" srcDoc={previa} className="h-[1123px] w-[794px] origin-top-left scale-40 border-0 md:scale-60" />
-          </div>
+          <PreviaFicha html={previa} comFoto={foto} largura={fotoLargura} onLargura={setFotoLargura} />
         </div>
       </div>
 

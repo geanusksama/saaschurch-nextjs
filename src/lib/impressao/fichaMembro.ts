@@ -87,6 +87,9 @@ function telefone(valor: Texto): string {
 
 const juntar = (partes: Texto[], separador: string) => partes.filter(Boolean).join(separador);
 
+/** O cadastro grava a situação do batismo em código. */
+const BATISMO: Record<string, string> = { baptized: 'Batizado(a)', not_baptized: 'Não batizado(a)' };
+
 export const GRUPOS_FICHA: GrupoFicha[] = [
   {
     id: 'pessoais', rotulo: 'Dados pessoais', campos: [
@@ -123,7 +126,7 @@ export const GRUPOS_FICHA: GrupoFicha[] = [
       { id: 'membroDesde', rotulo: 'Membro desde', largura: 22, valor: (m) => dataFicha(m.membershipDate) },
       { id: 'igreja', rotulo: 'Igreja', largura: 44, valor: (m) => m.churchName },
       { id: 'regional', rotulo: 'Regional', largura: 40, valor: (m) => m.regionalName },
-      { id: 'batismoSituacao', rotulo: 'Situação do batismo', largura: 28, valor: (m) => m.baptismStatus },
+      { id: 'batismoSituacao', rotulo: 'Situação do batismo', largura: 28, valor: (m) => BATISMO[m.baptismStatus || ''] ?? m.baptismStatus },
       { id: 'batismoData', rotulo: 'Data do batismo', largura: 22, valor: (m) => dataFicha(m.baptismDate) },
       { id: 'funcoes', rotulo: 'Funções', largura: 40, valor: (m) => juntar((m.churchFunctions ?? []).map((f) => f.function?.name), ', ') },
     ],
@@ -283,6 +286,38 @@ export type OpcoesFicha = {
   historico?: { porMembro: Readonly<Record<string, HistoricoFicha>>; secoes: ReadonlySet<string> };
 };
 
+// ─── Tamanho da foto ────────────────────────────────────────────────────────
+
+/** Largura da foto em mm; a altura acompanha, então a foto nunca distorce. */
+export const FOTO_PADRAO_MM = 32;
+export const FOTO_MIN_MM = 22;
+/** Acima disso a foto toma o lugar do título e do nome. */
+export const FOTO_MAX_MM = 60;
+export const FOTO_RAZAO = 42 / 32;
+/** Altura útil da A4 com margem de 12 mm, menos uma folga de 2 mm. */
+const ALTURA_UTIL_MM = 271;
+
+/**
+ * Aplica a largura da foto em cada ficha do documento e devolve a que coube em
+ * cada uma. Foto maior empurra os quadros para baixo; se isso jogaria o fim da
+ * ficha para outra página, a foto daquela ficha cresce só até onde cabe. Com
+ * histórico a ficha já ocupa várias páginas, e vale só o limite máximo.
+ */
+export function ajustarFotos(doc: Document, larguraMm: number): number[] {
+  const fichas = [...doc.querySelectorAll<HTMLElement>('.ficha')];
+  const aplicar = (f: HTMLElement, mm: number) => f.style.setProperty('--foto', `${mm}mm`);
+  fichas.forEach((f) => aplicar(f, larguraMm));
+  if (larguraMm <= FOTO_PADRAO_MM) return fichas.map(() => larguraMm);
+  // Mede todas antes de mexer: intercalar recalcularia a página a cada ficha.
+  const larguras = fichas.map((f) => {
+    if (f.querySelector('h3')) return larguraMm;
+    const sobra = (f.getBoundingClientRect().height * 25.4) / 96 - ALTURA_UTIL_MM;
+    return sobra > 0 ? Math.max(FOTO_PADRAO_MM, larguraMm - sobra / FOTO_RAZAO) : larguraMm;
+  });
+  fichas.forEach((f, i) => { if (larguras[i] !== larguraMm) aplicar(f, larguras[i]); });
+  return larguras;
+}
+
 const esc = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
 
 function htmlDoHistorico(dados: HistoricoFicha, secoes: ReadonlySet<string>, ocultarVazios: boolean): string {
@@ -336,7 +371,7 @@ export function htmlFichas(membros: MembroFicha[], o: OpcoesFicha): string {
     .ficha{break-after:page}.ficha:last-child{break-after:auto}
     .ficha{--linha:.25mm solid #475569}
     header{display:flex;align-items:stretch;border:.5mm solid #1e293b}
-    .foto{position:relative;flex:none;width:32mm;height:42mm;border-right:.5mm solid #1e293b;overflow:hidden;background:#f8fafc}
+    .foto{position:relative;flex:none;width:var(--foto,${FOTO_PADRAO_MM}mm);height:calc(var(--foto,${FOTO_PADRAO_MM}mm)*${FOTO_RAZAO});border-right:.5mm solid #1e293b;overflow:hidden;background:#f8fafc}
     .foto i{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:8pt;font-style:normal;color:#64748b}
     .foto img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
     .topo{min-width:0;flex:1;display:flex;flex-direction:column}
@@ -367,7 +402,7 @@ export function htmlFichas(membros: MembroFicha[], o: OpcoesFicha): string {
 }
 
 /** Espera as fotos (no máximo 30 s) e abre a impressão do navegador. */
-export async function imprimirFichas(membros: MembroFicha[], o: OpcoesFicha): Promise<void> {
+export async function imprimirFichas(membros: MembroFicha[], o: OpcoesFicha, fotoLarguraMm = FOTO_PADRAO_MM): Promise<void> {
   const quadro = document.createElement('iframe');
   quadro.setAttribute('aria-hidden', 'true');
   quadro.style.cssText = 'position:fixed;top:-9999px;left:-9999px;width:794px;height:1123px;border:0;';
@@ -382,6 +417,7 @@ export async function imprimirFichas(membros: MembroFicha[], o: OpcoesFicha): Pr
     img.onerror = () => pronto();
   }))));
   await Promise.race([fotos, new Promise((fim) => setTimeout(fim, 30000))]);
+  if (o.foto) ajustarFotos(janela.document, fotoLarguraMm);
   janela.addEventListener('afterprint', () => setTimeout(() => quadro.remove(), 500), { once: true });
   janela.focus();
   janela.print();

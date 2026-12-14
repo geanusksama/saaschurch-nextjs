@@ -3,6 +3,14 @@
   "versoes": [
     {
       "data": "2026-12-14",
+      "titulo": "Ficha com foto: aumente ou diminua a foto",
+      "itens": [
+        "Na prévia da ficha, arraste as alças da foto para mudar o tamanho. A foto mantém a proporção e para antes de atrapalhar os outros campos.",
+        "A situação do batismo agora sai em português na ficha."
+      ]
+    },
+    {
+      "data": "2026-12-14",
       "titulo": "Lista de Membros: filtro com foto e sem foto",
       "itens": [
         "Secretaria → Lista de Membros → Filtros: a opção \"Foto\" mostra só quem tem foto ou só quem está sem foto. O mesmo filtro está no menu da coluna Membro, na aba \"Foto\". Vale também para Imprimir e Exportar Excel."
