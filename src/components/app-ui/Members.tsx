@@ -124,6 +124,7 @@ type MemberRecord = {
 
 type SortKey = 'fullName' | 'memberType' | 'contact' | 'churchName' | 'membershipStatus' | 'membershipDate' | 'ecclesiasticalTitle';
 type MemberTypeFilter = 'ALL' | 'MEMBRO' | 'PF' | 'PJ';
+type FotoFilter = 'ALL' | 'com' | 'sem';
 type MembershipStatusFilter = 'ALL' | 'ativo' | 'inativo' | 'aguardando' | 'visitante';
 
 const EMPTY_TITLE_FILTER = '__NONE__';
@@ -569,6 +570,7 @@ export function Members() {
   // Ativos por padrao: e o recorte que a secretaria usa no dia a dia, e evita
   // que a primeira consulta traga inativos, desligados e visitantes junto.
   const [selectedStatusFilters, setSelectedStatusFilters] = useState<string[] | null>(['ativo']);
+  const [selectedFotoFilter, setSelectedFotoFilter] = useState<FotoFilter>('ALL');
   const [selectedMaritalStatusFilters, setSelectedMaritalStatusFilters] = useState<string[] | null>(null);
   const [loadingFilters, setLoadingFilters] = useState(true);
   const [loadingMembers, setLoadingMembers] = useState(true);
@@ -618,6 +620,7 @@ export function Members() {
     status?: string;
     maritalStatus?: string;
     titleId?: string;
+    foto?: string;
   };
   const [appliedFilters, setAppliedFilters] = useState<AppliedFilters | null>(null);
 
@@ -1058,7 +1061,8 @@ export function Members() {
     status: selectedStatusFilters && selectedStatusFilters.length > 0 ? selectedStatusFilters.join(',') : undefined,
     maritalStatus: selectedMaritalStatusFilters && selectedMaritalStatusFilters.length > 0 ? selectedMaritalStatusFilters.join(',') : undefined,
     titleId: selectedTitleFilters && selectedTitleFilters.length > 0 ? selectedTitleFilters.join(',') : undefined,
-  }), [selectedChurchIds, selectedRegionalIds, selectedFieldId, searchTerm, selectedTypeFilter, selectedStatusFilters, selectedMaritalStatusFilters, selectedTitleFilters]);
+    foto: selectedFotoFilter !== 'ALL' ? selectedFotoFilter : undefined,
+  }), [selectedChurchIds, selectedRegionalIds, selectedFieldId, searchTerm, selectedTypeFilter, selectedStatusFilters, selectedMaritalStatusFilters, selectedTitleFilters, selectedFotoFilter]);
 
   const handleSearchMembers = useCallback(() => {
     setPage(1);
@@ -1344,6 +1348,9 @@ export function Members() {
       limpar: () => setSelectedStatusFilters(null),
     });
   }
+  if (selectedFotoFilter !== 'ALL') {
+    filtrosAtivos.push({ key: 'Foto', label: selectedFotoFilter === 'com' ? 'Com foto' : 'Sem foto', limpar: () => setSelectedFotoFilter('ALL') });
+  }
   if (selectedMaritalStatusFilters?.length) {
     filtrosAtivos.push({ key: 'Estado civil', label: resumoLista(selectedMaritalStatusFilters, estadoCivilNome, 'estados civis'), limpar: () => setSelectedMaritalStatusFilters(null) });
   }
@@ -1355,6 +1362,7 @@ export function Members() {
     setSelectedTitleFilters(null);
     setSelectedStatusFilters(null);
     setSelectedMaritalStatusFilters(null);
+    setSelectedFotoFilter('ALL');
   };
 
   // Perfil de igreja não pode tirar a própria regional/igreja: só aparece o
@@ -1935,6 +1943,15 @@ export function Members() {
                   selecionados={selectedStatusFilters}
                   onChange={setSelectedStatusFilters}
                   opcoes={(['ativo', 'inativo', 'aguardando', 'visitante'] as const).map((valor) => ({ valor, rotulo: getMembershipStatusLabel(valor) }))}
+                />
+              </div>
+
+              <div className="flex flex-col gap-2.5">
+                <span className="text-xs font-bold tracking-[.06em] text-slate-500 dark:text-slate-400">FOTO</span>
+                <OpcaoUnica<FotoFilter>
+                  valor={selectedFotoFilter}
+                  onChange={setSelectedFotoFilter}
+                  opcoes={[{ valor: 'ALL', rotulo: 'Todos' }, { valor: 'com', rotulo: 'Com foto' }, { valor: 'sem', rotulo: 'Sem foto' }]}
                 />
               </div>
 

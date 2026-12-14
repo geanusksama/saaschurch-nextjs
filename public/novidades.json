@@ -3,6 +3,13 @@
   "versoes": [
     {
       "data": "2026-12-14",
+      "titulo": "Lista de Membros: filtro com foto e sem foto",
+      "itens": [
+        "Secretaria → Lista de Membros → Filtros: a opção \"Foto\" mostra só quem tem foto ou só quem está sem foto. Vale também para Imprimir e Exportar Excel."
+      ]
+    },
+    {
+      "data": "2026-12-14",
       "titulo": "Ficha de membro com foto para imprimir",
       "itens": [
         "Secretaria → Lista de Membros: agora dá para marcar um, vários ou todos os membros, e a tela mostra quantos a busca encontrou.",

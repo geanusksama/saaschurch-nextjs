@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { withAuth } from "@/lib/auth";
 import { isRestrictedToOwnChurch } from "@/lib/helpers";
+import { PROJETO_SUPABASE_ANTIGO } from "@/lib/fotoMembro";
 
 function serializeBigInts(obj: unknown): unknown {
   return JSON.parse(JSON.stringify(obj, (_, v) => (typeof v === "bigint" ? v.toString() : v)));
@@ -97,6 +98,7 @@ export async function GET(req: NextRequest) {
     const statusParam = sp.get("status") ?? "";
     const maritalStatusParam = sp.get("maritalStatus") ?? "";
     const titleIdParam = sp.get("titleId") ?? "";
+    const fotoParam = sp.get("foto") ?? "";
 
     const createdFrom = sp.get("createdFrom") ?? undefined;
     const createdTo = sp.get("createdTo") ?? undefined;
@@ -197,6 +199,20 @@ export async function GET(req: NextRequest) {
         ? buildStatusCond(statusParams[0])
         : { OR: statusParams.map(buildStatusCond) }
       );
+    }
+
+    // Foto: mesma regra da tela (fotoDisponivel) — o endereço do projeto antigo
+    // do Supabase não abre mais, então conta como sem foto.
+    if (fotoParam === "com") {
+      filterConditions.push(
+        { photoUrl: { not: null } },
+        { photoUrl: { not: "" } },
+        { NOT: { photoUrl: { contains: PROJETO_SUPABASE_ANTIGO } } },
+      );
+    } else if (fotoParam === "sem") {
+      filterConditions.push({
+        OR: [{ photoUrl: null }, { photoUrl: "" }, { photoUrl: { contains: PROJETO_SUPABASE_ANTIGO } }],
+      });
     }
 
     // Marital status filter (supports comma-separated multiple values)
