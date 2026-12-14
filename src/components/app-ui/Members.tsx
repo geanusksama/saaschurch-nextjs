@@ -758,6 +758,8 @@ export function Members() {
         { id: 'nome', rotulo: 'Nome', valor: (m) => m.fullName },
         { id: 'rol', rotulo: 'ROL', valor: (m) => m.rol, tipo: 'numero' },
         { id: 'documento', rotulo: 'CPF/CNPJ', valor: (m) => (normalizeMemberType(m.memberType) === 'PJ' ? m.cnpj : m.cpf) },
+        // Sem foto = vazio: o menu já oferece "Com foto / Sem foto".
+        { id: 'foto', rotulo: 'Foto', valor: (m) => (fotoDisponivel(m.photoUrl) ? 'Com foto' : null) },
       ],
     },
     {
