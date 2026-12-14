@@ -1830,6 +1830,12 @@ export const COMPONENTES_PERMISSAO: DefPermissao[] = [
     "arquivo": "src/components/app-ui/MemberRegistration.tsx"
   },
   {
+    "chave": "members.members.baixar_foto",
+    "rotulo": "Baixar foto do membro — Members",
+    "herda": "members.view",
+    "arquivo": "src/components/app-ui/shared/VisualizadorFoto.tsx"
+  },
+  {
     "chave": "members.members.editar",
     "rotulo": "Editar — Members",
     "herda": "members.view",

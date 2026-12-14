@@ -364,19 +364,21 @@ function lerVisiveis(chave: string): string[] | null {
  * `ordenacaoExterna`: quando a tela já tem a própria ordenação, passe
  * `{ valor, onChange }` e o hook não reordena as linhas.
  */
-export function useTabelaColunas<T>({ chave, colunas, linhas, ordenacaoExterna }: {
+export function useTabelaColunas<T>({ chave, colunas, linhas, ordenacaoExterna, inicial }: {
   chave: string;
   colunas: ColunaTabela<T>[];
   linhas: T[];
   ordenacaoExterna?: { valor: Ordenacao; onChange: (proxima: Ordenacao) => void };
+  /** Filtros e ordem com que a tabela abre (ex.: ao voltar para a lista). */
+  inicial?: { filtros: Record<string, FiltroCampo>; ordenacao: Ordenacao };
 }) {
   const [ocultas, setOcultas] = useState<string[]>(() => {
     const salvo = lerVisiveis(chave);
     if (salvo) return salvo;
     return colunas.filter((coluna) => coluna.ocultaPadrao).map((coluna) => coluna.id);
   });
-  const [filtros, setFiltros] = useState<Record<string, FiltroCampo>>({});
-  const [ordenacaoInterna, setOrdenacaoInterna] = useState<Ordenacao>(null);
+  const [filtros, setFiltros] = useState<Record<string, FiltroCampo>>(inicial?.filtros ?? {});
+  const [ordenacaoInterna, setOrdenacaoInterna] = useState<Ordenacao>(inicial?.ordenacao ?? null);
 
   useEffect(() => {
     try {

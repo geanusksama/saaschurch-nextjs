@@ -4,6 +4,9 @@ import { normalizarSituacaoMembro } from '@/lib/situacaoMembro';
 import { Link, useParams } from "react-router";
 import { MemberEditDrawer } from "./MemberEditDrawer";
 import { FichaMembroModal } from "./FichaMembroModal";
+import { VisualizadorFoto } from "./shared/VisualizadorFoto";
+import { queryClient } from "../../lib/queryClient";
+import { fotoDisponivel } from "../../lib/fotoMembro";
 import { ConfirmDialog } from "./shared/ConfirmDialog";
 import {
   PreviousChurchFields,
@@ -22,9 +25,14 @@ import { logClientAudit } from '../../lib/auditClient';
 import { formatarDataRegistro } from '../../lib/dataSemFuso';
 import { Permissao } from '../../lib/permissoes/Permissao';
 
-function authFetch(url: string, options: RequestInit = {}) {
+/** Mudou algo do membro: a Lista de Membros relê o banco quando a pessoa voltar. */
+function avisarListaDeMembros() {
+  void queryClient.invalidateQueries({ queryKey: ['secretaria', 'members'], refetchType: 'none' });
+}
+
+async function authFetch(url: string, options: RequestInit = {}) {
   const token = localStorage.getItem("mrm_token");
-  return fetch(url, {
+  const resposta = await fetch(url, {
     ...options,
     headers: {
       ...(options.headers || {}),
@@ -32,6 +40,8 @@ function authFetch(url: string, options: RequestInit = {}) {
       "Content-Type": "application/json",
     },
   });
+  if (resposta.ok && options.method && options.method !== "GET") avisarListaDeMembros();
+  return resposta;
 }
 
 function nomeDoUsuario(): string {
@@ -185,6 +195,9 @@ export function MemberProfile() {
   const [showOccModal, setShowOccModal] = useState(false);
   const [showEditDrawer, setShowEditDrawer] = useState(false);
   const [fichaAberta, setFichaAberta] = useState(false);
+  const [fotoAberta, setFotoAberta] = useState(false);
+  // null quando não há foto ou ela é do servidor antigo, que não abre mais.
+  const fotoUrl = fotoDisponivel(member?.photoUrl);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [photoPreview, setPhotoPreview] = useState<{ file: File; url: string } | null>(null);
   const [photoSizeError, setPhotoSizeError] = useState(false);
@@ -660,8 +673,10 @@ export function MemberProfile() {
             </button>
           </div>
           <div className="flex flex-1 items-center justify-center py-3">
-            {member?.photoUrl ? (
-              <img src={member.photoUrl} alt={member?.fullName ?? ""} className="h-28 w-28 rounded-full border-4 border-white/15 object-cover" />
+            {fotoUrl ? (
+              <button type="button" title="Ampliar foto" aria-label="Ampliar foto" onClick={() => setFotoAberta(true)} className="cursor-zoom-in rounded-full">
+                <img src={fotoUrl} alt={member?.fullName ?? ""} className="h-28 w-28 rounded-full border-4 border-white/15 object-cover" />
+              </button>
             ) : (
               <span className="text-[64px] font-extralight leading-none tracking-[-0.02em] text-white/90">{ini}</span>
             )}
@@ -842,6 +857,9 @@ export function MemberProfile() {
       </>
       )}
 
+      {member && fotoAberta && fotoUrl && (
+        <VisualizadorFoto url={fotoUrl} nome={member.fullName} onClose={() => setFotoAberta(false)} />
+      )}
       {member && fichaAberta && (
         <FichaMembroModal
           amostra={[{
@@ -864,6 +882,7 @@ export function MemberProfile() {
           onClose={() => setShowEditDrawer(false)}
           onSaved={() => {
             setShowEditDrawer(false);
+            avisarListaDeMembros();
             // Reload member data
             authFetch(`${apiBase}/members/${member.id}`)
               .then((r) => r.json())
@@ -977,8 +996,8 @@ export function MemberProfile() {
         {/* Resumo do membro */}
         <div className={`${cartao} flex flex-wrap items-center gap-x-8 gap-y-4 p-5`}>
           <div className="flex min-w-0 items-center gap-4">
-            {member?.photoUrl ? (
-              <span role="img" aria-label={member?.fullName ?? ""} className="h-16 w-16 shrink-0 rounded-2xl bg-cover bg-center" style={{ backgroundImage: `url("${member.photoUrl}")` }} />
+            {fotoUrl ? (
+              <button type="button" title="Ampliar foto" aria-label="Ampliar foto" onClick={() => setFotoAberta(true)} className="h-16 w-16 shrink-0 cursor-zoom-in rounded-2xl bg-cover bg-center" style={{ backgroundImage: `url("${fotoUrl}")` }} />
             ) : (
               <span className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-slate-900 text-2xl font-light text-white dark:bg-slate-950">{ini}</span>
             )}

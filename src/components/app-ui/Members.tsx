@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useCallback, useRef, type CSSProperties } from 'react';
+import { useEffect, useMemo, useState, useCallback, useLayoutEffect, useRef, type CSSProperties } from 'react';
 import { CartoesTotais } from './CartoesTotais';
 import { AlertTriangle, Building2, CheckCircle2, ChevronDown, Church, Download, FilterX, Mail, MapPin, MoreHorizontal, PauseCircle, Pencil, Phone, Plus, Printer, SlidersHorizontal, Trash2, UserPlus, UserRound, Users, Search, Loader2, X } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
@@ -7,9 +7,11 @@ import { MemberEditDrawer } from './MemberEditDrawer';
 import { MemberQuickCreateModal } from './MemberQuickCreateModal';
 import { PrintModal } from './shared/PrintModal';
 import { EscolhaImpressaoModal, FichaMembroModal } from './FichaMembroModal';
-import { AvisoFiltrosColuna, CabecalhoFiltro, CaixaMarcar, EngrenagemColunas, OpcaoUnica, OpcoesMarcaveis, useTabelaColunas, type ColunaTabela } from './shared/FiltroColunas';
+import { AvisoFiltrosColuna, CabecalhoFiltro, CaixaMarcar, EngrenagemColunas, OpcaoUnica, OpcoesMarcaveis, useTabelaColunas, type ColunaTabela, type FiltroCampo, type Ordenacao } from './shared/FiltroColunas';
 import { printReport } from '../../lib/printReport';
 import { TableSkeleton, StatsSkeleton } from './shared/Skeleton';
+import { VisualizadorFoto } from './shared/VisualizadorFoto';
+import { guardarMemoriaTela, lerMemoriaTela } from '../../lib/memoriaTela';
 import { useDebounce } from '../../lib/secretariaHooks';
 import { qk } from '../../lib/queryClient';
 
@@ -330,12 +332,13 @@ function corDoAvatar(id: string) {
  * falha (ex.: URL ainda apontando para o projeto antigo do Supabase, que não
  * existe mais) — em vez do ícone de imagem quebrada com o texto alternativo.
  */
-function AvatarMembro({ id, nome, foto, className }: { id: string; nome: string; foto?: string | null; className: string }) {
+function AvatarMembro({ id, nome, foto, className, onAmpliar }: { id: string; nome: string; foto?: string | null; className: string; onAmpliar?: (url: string) => void }) {
   const [falhou, setFalhou] = useState(false);
   const tom = AVATAR_TONS[corDoAvatar(id)];
   // Foto do projeto antigo do Supabase nem é pedida: o domínio não existe mais.
   const url = fotoDisponivel(foto);
-  return (
+  const ampliavel = !!url && !falhou && !!onAmpliar;
+  const avatar = (
     <span className={`grid flex-none place-items-center overflow-hidden rounded-full font-bold ${className}`} style={{ background: tom[0], color: tom[1] }}>
       {url && !falhou ? (
         <img src={url} alt={nome} className="h-full w-full object-cover" onError={() => setFalhou(true)} />
@@ -343,6 +346,12 @@ function AvatarMembro({ id, nome, foto, className }: { id: string; nome: string;
         getInitials(nome)
       )}
     </span>
+  );
+  if (!ampliavel) return avatar;
+  return (
+    <button type="button" title="Ampliar foto" aria-label={`Ampliar foto de ${nome}`} onClick={() => onAmpliar(url)} className="flex-none cursor-zoom-in rounded-full hover:ring-2 hover:ring-slate-400">
+      {avatar}
+    </button>
   );
 }
 
@@ -524,6 +533,44 @@ function MultiSelectDropdown({
   );
 }
 
+type AppliedFilters = {
+  churchIds?: string;
+  regionalIds?: string;
+  campoId?: string;
+  q?: string;
+  memberType?: string;
+  status?: string;
+  maritalStatus?: string;
+  titleId?: string;
+  foto?: string;
+};
+
+/** Como a lista estava quando a pessoa saiu (abriu um membro, outra tela...). */
+type MemoriaLista = {
+  applied: AppliedFilters;
+  campoId: string;
+  regionais: string[] | null;
+  igrejas: string[] | null;
+  busca: string;
+  tipo: MemberTypeFilter;
+  titulos: string[] | null;
+  situacoes: string[] | null;
+  foto: FotoFilter;
+  estadosCivis: string[] | null;
+  page: number;
+  pageSize: number;
+  dados: MembersQueryData;
+  filtros: Record<string, FiltroCampo>;
+  ordenacao: Ordenacao;
+  abriuFiltroColuna: boolean;
+  paginaLocal: { n: number; base: readonly unknown[] };
+  selecionados: ReadonlySet<string>;
+  registros: Map<string, MemberRecord>;
+};
+
+/** A busca vale por 30 min sem reler o banco; o botão Buscar sempre relê. */
+const VALIDADE_BUSCA = 30 * 60 * 1000;
+
 type MembersQueryData = {
   members: MemberRecord[];
   total: number;
@@ -534,6 +581,7 @@ type MembersQueryData = {
 
 export function Members() {
   const navigate = useNavigate();
+  const qc = useQueryClient();
   const token = localStorage.getItem('mrm_token');
   const storedUser = readStoredUser();
   const activeFieldId = localStorage.getItem('mrm_active_field_id') || storedUser.campoId || '';
@@ -549,31 +597,35 @@ export function Members() {
   const canChooseRegional = !hasFixedChurchScope;
   const canChooseChurch = !hasFixedChurchScope;
 
+  // Voltou para a lista: abre como estava, sem buscar de novo.
+  const chaveMemoria = `membros:${storedUser.id || storedUser.email || ''}:${activeFieldId}`;
+  const [memoria] = useState(() => lerMemoriaTela<MemoriaLista>(chaveMemoria));
+
   const [fields, setFields] = useState<CampoOption[]>([]);
   const [regionais, setRegionais] = useState<RegionalOption[]>([]);
   const [churches, setChurches] = useState<ChurchOption[]>([]);
   const [titles, setTitles] = useState<EcclesiasticalTitleOption[]>([]);
-  const [members, setMembers] = useState<MemberRecord[]>([]);
-  const [selectedFieldId, setSelectedFieldId] = useState(activeFieldId);
+  const [members, setMembers] = useState<MemberRecord[]>(memoria?.dados.members ?? []);
+  const [selectedFieldId, setSelectedFieldId] = useState(memoria?.campoId ?? activeFieldId);
   // null = "todas", igual aos demais MultiSelectDropdown desta tela. Comecam na
   // regional e na igreja do usuario logado.
   const [selectedRegionalIds, setSelectedRegionalIds] = useState<string[] | null>(
-    storedUser.regionalId ? [storedUser.regionalId] : null,
+    memoria ? memoria.regionais : storedUser.regionalId ? [storedUser.regionalId] : null,
   );
   const [selectedChurchIds, setSelectedChurchIds] = useState<string[] | null>(
-    storedUser.churchId ? [storedUser.churchId] : null,
+    memoria ? memoria.igrejas : storedUser.churchId ? [storedUser.churchId] : null,
   );
-  const [searchTerm, setSearchTerm] = useState('');
+  const [searchTerm, setSearchTerm] = useState(memoria?.busca ?? '');
   const debouncedSearch = useDebounce(searchTerm, 350);
-  const [selectedTypeFilter, setSelectedTypeFilter] = useState<MemberTypeFilter>('MEMBRO');
-  const [selectedTitleFilters, setSelectedTitleFilters] = useState<string[] | null>(null);
+  const [selectedTypeFilter, setSelectedTypeFilter] = useState<MemberTypeFilter>(memoria?.tipo ?? 'MEMBRO');
+  const [selectedTitleFilters, setSelectedTitleFilters] = useState<string[] | null>(memoria?.titulos ?? null);
   // Ativos por padrao: e o recorte que a secretaria usa no dia a dia, e evita
   // que a primeira consulta traga inativos, desligados e visitantes junto.
-  const [selectedStatusFilters, setSelectedStatusFilters] = useState<string[] | null>(['ativo']);
-  const [selectedFotoFilter, setSelectedFotoFilter] = useState<FotoFilter>('ALL');
-  const [selectedMaritalStatusFilters, setSelectedMaritalStatusFilters] = useState<string[] | null>(null);
+  const [selectedStatusFilters, setSelectedStatusFilters] = useState<string[] | null>(memoria ? memoria.situacoes : ['ativo']);
+  const [selectedFotoFilter, setSelectedFotoFilter] = useState<FotoFilter>(memoria?.foto ?? 'ALL');
+  const [selectedMaritalStatusFilters, setSelectedMaritalStatusFilters] = useState<string[] | null>(memoria?.estadosCivis ?? null);
   const [loadingFilters, setLoadingFilters] = useState(true);
-  const [loadingMembers, setLoadingMembers] = useState(true);
+  const [loadingMembers, setLoadingMembers] = useState(!memoria);
   const [editorMemberId, setEditorMemberId] = useState<string | null>(null);
   const [quickCreateType, setQuickCreateType] = useState<'PF' | 'PJ' | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<MemberRecord | null>(null);
@@ -581,16 +633,16 @@ export function Members() {
   // Ordem inicial da página; quem troca a ordem agora é o menu de cada coluna.
   const [sortKey] = useState<SortKey>('fullName');
   const [sortDirection] = useState<'asc' | 'desc'>('asc');
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useState(memoria?.page ?? 1);
   // 100 por pagina e o padrao das listas. Nas telas de fluxo a fila ja chega
   // recortada por data, entao paginar e so exibicao — trocar o limite nao
   // refaz o fetch. Em Membros a paginacao e do servidor: trocar o limite
   // busca a pagina nova, sem nunca esconder o resto (o total vem do banco).
-  const [pageSize, setPageSize] = useState(100);
-  const [serverTotal, setServerTotal] = useState(0);
-  const [serverActiveCount, setServerActiveCount] = useState(0);
-  const [serverInactiveCount, setServerInactiveCount] = useState(0);
-  const [serverChurchCount, setServerChurchCount] = useState(0);
+  const [pageSize, setPageSize] = useState(memoria?.pageSize ?? 100);
+  const [serverTotal, setServerTotal] = useState(memoria?.dados.total ?? 0);
+  const [serverActiveCount, setServerActiveCount] = useState(memoria?.dados.activeCount ?? 0);
+  const [serverInactiveCount, setServerInactiveCount] = useState(memoria?.dados.inactiveCount ?? 0);
+  const [serverChurchCount, setServerChurchCount] = useState(memoria?.dados.churchCount ?? 0);
   const [error, setError] = useState('');
   const [printModalOpen, setPrintModalOpen] = useState(false);
   const [preparingPrint, setPreparingPrint] = useState(false);
@@ -598,9 +650,9 @@ export function Members() {
   const [escolhaImpressaoAberta, setEscolhaImpressaoAberta] = useState(false);
   const [ficha, setFicha] = useState<{ amostra: MemberRecord[]; total: number; selecao: boolean } | null>(null);
   // Membros marcados na tabela; a seleção atravessa as páginas da mesma busca.
-  const [selecionados, setSelecionados] = useState<ReadonlySet<string>>(() => new Set());
+  const [selecionados, setSelecionados] = useState<ReadonlySet<string>>(() => memoria?.selecionados ?? new Set());
   const [selecionandoTodos, setSelecionandoTodos] = useState(false);
-  const registrosRef = useRef(new Map<string, MemberRecord>());
+  const registrosRef = useRef(memoria?.registros ?? new Map<string, MemberRecord>());
   const buscaAtualRef = useRef(0);
   const [exportingExcel, setExportingExcel] = useState(false);
   const [isNavigatingNew, setIsNavigatingNew] = useState(false);
@@ -611,18 +663,9 @@ export function Members() {
   const [menuLinha, setMenuLinha] = useState<MemberRecord | null>(null);
   const pode = usePode();
   useFonteModelo();
-  type AppliedFilters = {
-    churchIds?: string;
-    regionalIds?: string;
-    campoId?: string;
-    q?: string;
-    memberType?: string;
-    status?: string;
-    maritalStatus?: string;
-    titleId?: string;
-    foto?: string;
-  };
-  const [appliedFilters, setAppliedFilters] = useState<AppliedFilters | null>(null);
+  const [appliedFilters, setAppliedFilters] = useState<AppliedFilters | null>(memoria?.applied ?? null);
+  const [fotoAmpliada, setFotoAmpliada] = useState<{ url: string; nome: string } | null>(null);
+  const raizRef = useRef<HTMLDivElement>(null);
 
   // Sem busca feita a tela nao esta carregando — esta esperando o usuario.
   const hasSearched = appliedFilters !== null;
@@ -854,25 +897,25 @@ export function Members() {
   // da MESMA busca (uma vez) e daí em diante filtra, conta e pagina aqui.
   // A busca inteira (sem página), só quando há filtro de coluna em uso.
   // Mesmo prefixo de chave: editar/excluir membro invalida esta também.
-  const [abriuFiltroColuna, setAbriuFiltroColuna] = useState(false);
+  const [abriuFiltroColuna, setAbriuFiltroColuna] = useState(memoria?.abriuFiltroColuna ?? false);
   const todosQuery = useQuery<MemberRecord[]>({
     queryKey: qk.members({ ...(appliedFilters ?? {}), buscaInteira: true }),
     queryFn: fetchAllMembers,
     enabled: abriuFiltroColuna && !!token && !loadingFilters && appliedFilters !== null,
-    staleTime: 5 * 60 * 1000,
+    staleTime: VALIDADE_BUSCA,
   });
   const todosDaBusca = abriuFiltroColuna && appliedFilters !== null ? todosQuery.data ?? null : null;
   const carregandoBuscaInteira = abriuFiltroColuna && appliedFilters !== null && !todosQuery.data && todosQuery.isFetching;
   const todosOrdenados = useMemo(() => (todosDaBusca ? ordenarMembros(todosDaBusca) : null), [todosDaBusca, ordenarMembros]);
   const modoBuscaToda = todosOrdenados !== null;
 
-  const tabela = useTabelaColunas({ chave: 'secretaria.membros', colunas: colunasTabela, linhas: todosOrdenados ?? paginatedMembers });
+  const tabela = useTabelaColunas({ chave: 'secretaria.membros', colunas: colunasTabela, linhas: todosOrdenados ?? paginatedMembers, inicial: memoria ?? undefined });
   const aplicarFiltrosColuna = tabela.aplicarFiltros;
 
   // Página local: mudou o filtro, a ordem, a busca ou o tamanho da página,
   // volta para a primeira (a página guardada vale só para a mesma base).
   const basePaginaLocal = [tabela.filtros, tabela.ordenacao, todosDaBusca, pageSize] as const;
-  const [paginaLocalSalva, setPaginaLocalSalva] = useState<{ n: number; base: readonly unknown[] }>({ n: 1, base: [] });
+  const [paginaLocalSalva, setPaginaLocalSalva] = useState<{ n: number; base: readonly unknown[] }>(memoria?.paginaLocal ?? { n: 1, base: [] });
   const mesmaBasePagina = paginaLocalSalva.base.length === basePaginaLocal.length && paginaLocalSalva.base.every((valor, i) => valor === basePaginaLocal[i]);
   const setPaginaLocal = (n: number) => setPaginaLocalSalva({ n, base: basePaginaLocal });
   const totalFiltrado = tabela.linhas.length;
@@ -955,10 +998,6 @@ export function Members() {
 
   // Mexer num filtro nao mexe mais na pagina: os resultados na tela ainda sao
   // os da busca anterior. Quem zera a pagina e handleSearchMembers.
-  useEffect(() => {
-    setPage(1);
-  }, [pageSize]);
-
   useEffect(() => {
     if (page > totalPages) {
       setPage(totalPages);
@@ -1073,8 +1112,16 @@ export function Members() {
     setSelecionados(new Set());
     // Filtro de coluna que continua marcado segue valendo para a busca nova.
     setAbriuFiltroColuna(tabela.totalFiltros > 0);
-    setAppliedFilters(buildFiltersFromForm());
-  }, [buildFiltersFromForm, tabela.totalFiltros]);
+    const filtros = buildFiltersFromForm();
+    // Buscar sempre relê o banco. Mesma busca na mesma página: a consulta que
+    // está na tela recarrega; senão, a nova já nasce vencida e busca sozinha.
+    const mesmosFiltros = JSON.stringify(filtros) === JSON.stringify(appliedFilters);
+    void qc.invalidateQueries({ queryKey: ['secretaria', 'members'], refetchType: mesmosFiltros && page === 1 ? 'active' : 'none' });
+    // Em outra página, a busca inteira (filtro de coluna) mantém a chave e
+    // precisa ser recarregada à parte.
+    if (mesmosFiltros && page !== 1) void qc.invalidateQueries({ queryKey: qk.members({ ...filtros, buscaInteira: true }), exact: true });
+    setAppliedFilters(filtros);
+  }, [buildFiltersFromForm, tabela.totalFiltros, qc, page, appliedFilters]);
 
 
   // ── TanStack Query — members ─────────────────────────────────────────────
@@ -1107,7 +1154,7 @@ export function Members() {
     },
     enabled: !!token && !loadingFilters && appliedFilters !== null,
     placeholderData: (prev) => prev,
-    staleTime: 5 * 60 * 1000,
+    staleTime: VALIDADE_BUSCA,
   });
 
   // Refetch em background (trocou regional/igreja/filtro) — dados antigos ainda
@@ -1131,6 +1178,31 @@ export function Members() {
       setLoadingMembers(false);
     }
   }, [membersQuery.data, membersQuery.isLoading, membersQuery.error]);
+
+  // Guarda a lista como está, para reabrir igual ao voltar.
+  useEffect(() => {
+    if (!appliedFilters || !membersQuery.data || membersQuery.isPlaceholderData) return;
+    guardarMemoriaTela<MemoriaLista>(chaveMemoria, {
+      applied: appliedFilters, campoId: selectedFieldId, regionais: selectedRegionalIds, igrejas: selectedChurchIds,
+      busca: searchTerm, tipo: selectedTypeFilter, titulos: selectedTitleFilters, situacoes: selectedStatusFilters,
+      foto: selectedFotoFilter, estadosCivis: selectedMaritalStatusFilters, page, pageSize, dados: membersQuery.data,
+      filtros: tabela.filtros, ordenacao: tabela.ordenacao, abriuFiltroColuna, paginaLocal: paginaLocalSalva,
+      selecionados, registros: registrosRef.current,
+    });
+  }, [chaveMemoria, appliedFilters, selectedFieldId, selectedRegionalIds, selectedChurchIds, searchTerm, selectedTypeFilter,
+    selectedTitleFilters, selectedStatusFilters, selectedFotoFilter, selectedMaritalStatusFilters, page, pageSize,
+    membersQuery.data, membersQuery.isPlaceholderData, tabela.filtros, tabela.ordenacao, abriuFiltroColuna, paginaLocalSalva, selecionados]);
+
+  // Volta também para a altura da lista em que a pessoa estava.
+  useLayoutEffect(() => {
+    const area = raizRef.current?.closest('main');
+    if (!area) return;
+    const chave = `${chaveMemoria}:rolagem`;
+    if (memoria) area.scrollTop = lerMemoriaTela<number>(chave) ?? 0;
+    const guardar = () => guardarMemoriaTela(chave, area.scrollTop);
+    area.addEventListener('scroll', guardar, { passive: true });
+    return () => area.removeEventListener('scroll', guardar);
+  }, [chaveMemoria, memoria]);
 
   // Log search actions
   useEffect(() => {
@@ -1183,8 +1255,6 @@ export function Members() {
       setExportingExcel(false);
     }
   }, [fetchAllMembers, aplicarFiltrosColuna, todosDaBusca]);
-
-  const qc = useQueryClient();
 
   // Helper: update the current members cache key optimistically
   const patchMembersCache = useCallback((updater: (rows: MemberRecord[]) => MemberRecord[]) => {
@@ -1382,6 +1452,7 @@ export function Members() {
 
   return (
     <div
+      ref={raizRef}
       className="flex min-h-full flex-col bg-[#f4f6f8] text-slate-900 antialiased dark:bg-slate-900 dark:text-slate-100"
       style={{ fontFamily: FONTE_MODELO_FAMILIA }}
     >
@@ -1599,7 +1670,7 @@ export function Members() {
           </CartoesTotais>
         </div>
 
-        {loadingFilters ? (
+        {loadingFilters && !memoria ? (
           <p className="px-1 text-sm text-slate-500 dark:text-slate-400">Carregando opções dos filtros...</p>
         ) : null}
 
@@ -1742,12 +1813,13 @@ export function Members() {
                         <CaixaMarcar marcado={selecionados.has(member.id)} />
                       </button>
                     )}
+                    <span className="flex min-w-0 flex-1 items-center gap-3">
+                    <AvatarMembro key={member.photoUrl || 'sem-foto'} id={member.id} nome={member.fullName} foto={member.photoUrl} className="h-[42px] w-[42px] text-sm" onAmpliar={(url) => setFotoAmpliada({ url, nome: member.fullName })} />
                     <Link
                       to={`/app-ui/members/${member.id}`}
                       title="Abrir perfil do membro"
-                      className="group flex min-w-0 flex-1 items-center gap-3"
+                      className="group flex min-w-0 flex-1 items-center"
                     >
-                      <AvatarMembro key={member.photoUrl || 'sem-foto'} id={member.id} nome={member.fullName} foto={member.photoUrl} className="h-[42px] w-[42px] text-sm" />
                       <span className="flex min-w-0 flex-col gap-0.5">
                         <span className="truncate text-[15px] font-bold group-hover:underline">{member.fullName}</span>
                         <span className="truncate text-xs text-slate-500 @3xl:hidden dark:text-slate-400">
@@ -1758,6 +1830,7 @@ export function Members() {
                         </span>
                       </span>
                     </Link>
+                    </span>
 
                     {ver('contato') && <span className="hidden min-w-0 flex-col gap-1 text-[13px] text-slate-700 @3xl:flex dark:text-slate-300">
                       <span className="flex items-center gap-2 whitespace-nowrap">
@@ -1867,7 +1940,7 @@ export function Members() {
                   <span className="relative">
                     <select
                       value={pageSize}
-                      onChange={(event) => setPageSize(Number(event.target.value))}
+                      onChange={(event) => { setPage(1); setPageSize(Number(event.target.value)); }}
                       className="h-[34px] appearance-none rounded-[10px] border border-slate-200 bg-white pl-3 pr-8 text-[13px] font-semibold text-slate-700 outline-none focus:border-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
                     >
                       {pageSizeOptions.map((option) => (
@@ -2200,6 +2273,7 @@ export function Members() {
         </>
       ) : null}
 
+      {fotoAmpliada && <VisualizadorFoto url={fotoAmpliada.url} nome={fotoAmpliada.nome} onClose={() => setFotoAmpliada(null)} />}
       {escolhaImpressaoAberta && (
         <EscolhaImpressaoModal
           selecionados={selecaoAtual.length}
