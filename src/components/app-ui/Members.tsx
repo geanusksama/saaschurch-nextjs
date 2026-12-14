@@ -6,7 +6,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { MemberEditDrawer } from './MemberEditDrawer';
 import { MemberQuickCreateModal } from './MemberQuickCreateModal';
 import { PrintModal } from './shared/PrintModal';
-import { AvisoFiltrosColuna, CabecalhoFiltro, EngrenagemColunas, OpcaoUnica, OpcoesMarcaveis, useTabelaColunas, type ColunaTabela } from './shared/FiltroColunas';
+import { EscolhaImpressaoModal, FichaMembroModal } from './FichaMembroModal';
+import { AvisoFiltrosColuna, CabecalhoFiltro, CaixaMarcar, EngrenagemColunas, OpcaoUnica, OpcoesMarcaveis, useTabelaColunas, type ColunaTabela } from './shared/FiltroColunas';
 import { printReport } from '../../lib/printReport';
 import { TableSkeleton, StatsSkeleton } from './shared/Skeleton';
 import { useDebounce } from '../../lib/secretariaHooks';
@@ -18,6 +19,7 @@ import { logClientAudit } from '../../lib/auditClient';
 import { Permissao, usePode } from '../../lib/permissoes/Permissao';
 import { FONTE_MODELO_FAMILIA, useFonteModelo } from '../../lib/fonteModelo';
 import { fotoDisponivel } from '../../lib/fotoMembro';
+import { formatarDataPura } from '../../lib/dataSemFuso';
 
 type CampoOption = {
   id: string;
@@ -590,6 +592,14 @@ export function Members() {
   const [error, setError] = useState('');
   const [printModalOpen, setPrintModalOpen] = useState(false);
   const [preparingPrint, setPreparingPrint] = useState(false);
+  // Imprimir: primeiro pergunta se é listagem ou ficha com foto.
+  const [escolhaImpressaoAberta, setEscolhaImpressaoAberta] = useState(false);
+  const [ficha, setFicha] = useState<{ amostra: MemberRecord[]; total: number; selecao: boolean } | null>(null);
+  // Membros marcados na tabela; a seleção atravessa as páginas da mesma busca.
+  const [selecionados, setSelecionados] = useState<ReadonlySet<string>>(() => new Set());
+  const [selecionandoTodos, setSelecionandoTodos] = useState(false);
+  const registrosRef = useRef(new Map<string, MemberRecord>());
+  const buscaAtualRef = useRef(0);
   const [exportingExcel, setExportingExcel] = useState(false);
   const [isNavigatingNew, setIsNavigatingNew] = useState(false);
   // Interface: menu "Novo cadastro", painel de filtros e fonte do modelo.
@@ -784,7 +794,7 @@ export function Members() {
     {
       id: 'desde', rotulo: 'Desde', esconderMeio: true,
       larguras: ['96px', '96px'],
-      campos: [{ id: 'desde', rotulo: 'Data', valor: (m) => m.membershipDate, tipo: 'data' }],
+      campos: [{ id: 'desde', rotulo: 'Data', valor: (m) => m.membershipDate, tipo: 'data', formatar: (v) => formatarDataPura(String(v ?? '')) }],
     },
     { id: 'acoes', rotulo: 'Ações', fixa: true, larguras: ['84px', '84px'] },
   ], [selectedTypeFilter]);
@@ -882,9 +892,51 @@ export function Members() {
     return { total: tabela.linhas.length, ativos, desligados, igrejas: igrejas.size };
   }, [modoBuscaToda, tabela.linhas]);
   const ver = tabela.visivel;
+
+  // ── Seleção de linhas (o que o Imprimir usa) ─────────────────────────────
+  const podeSelecionar = pode('members.members.imprimir');
+  const totalEncontrado = modoBuscaToda ? totalFiltrado : serverTotal;
+  // Guarda o registro mais novo de cada membro já carregado, para imprimir os
+  // marcados de outras páginas sem buscar de novo.
+  useEffect(() => { members.forEach((m) => registrosRef.current.set(m.id, m)); }, [members]);
+  useEffect(() => { todosDaBusca?.forEach((m) => registrosRef.current.set(m.id, m)); }, [todosDaBusca]);
+  const marcadosNaPagina = linhasTabela.filter((m) => selecionados.has(m.id)).length;
+  const paginaMarcada = linhasTabela.length > 0 && marcadosNaPagina === linhasTabela.length;
+  const marcarMembros = (ids: string[], marcar: boolean) => setSelecionados((atual) => {
+    const novo = new Set(atual);
+    ids.forEach((id) => (marcar ? novo.add(id) : novo.delete(id)));
+    return novo;
+  });
+  // Filtro de coluna usado depois de marcar também vale para a seleção: conta e
+  // imprime só os marcados que continuam na tabela.
+  const selecaoAtual = modoBuscaToda
+    ? tabela.linhas.filter((m) => selecionados.has(m.id)).map((m) => m.id)
+    : [...selecionados];
+  const registrosSelecionados = () =>
+    selecaoAtual.map((id) => registrosRef.current.get(id)).filter((m): m is MemberRecord => !!m);
+  const membrosDaBusca = async () => aplicarFiltrosColuna(todosDaBusca ?? (await fetchAllMembers()));
+  const selecionarTodos = async () => {
+    const busca = buscaAtualRef.current;
+    setSelecionandoTodos(true);
+    setError('');
+    try {
+      const todos = await membrosDaBusca();
+      // Outra busca começou enquanto carregava: esta seleção já não vale.
+      if (busca !== buscaAtualRef.current) return;
+      todos.forEach((m) => registrosRef.current.set(m.id, m));
+      setSelecionados(new Set(todos.map((m) => m.id)));
+    } catch (err) {
+      console.error(err);
+      if (busca === buscaAtualRef.current) setError('Erro ao selecionar todos os membros da busca.');
+    } finally {
+      setSelecionandoTodos(false);
+    }
+  };
+
+  const larguraSelecao = podeSelecionar ? '24px ' : '';
   const gradeColunas = {
-    '--cols-meio': colunasTabela.filter((c) => !c.esconderMeio && ver(c.id)).map((c) => c.larguras[0]).join(' '),
-    '--cols-full': colunasTabela.filter((c) => ver(c.id)).map((c) => c.larguras[1]).join(' '),
+    '--cols-meio': larguraSelecao + colunasTabela.filter((c) => !c.esconderMeio && ver(c.id)).map((c) => c.larguras[0]).join(' '),
+    '--cols-full': larguraSelecao + colunasTabela.filter((c) => ver(c.id)).map((c) => c.larguras[1]).join(' '),
   } as CSSProperties;
   const classeGrade = '@3xl:grid-cols-(--cols-meio) @6xl:grid-cols-(--cols-full)';
 
@@ -1010,6 +1062,9 @@ export function Members() {
 
   const handleSearchMembers = useCallback(() => {
     setPage(1);
+    // Busca nova, seleção nova: ninguém imprime quem não está mais na lista.
+    buscaAtualRef.current += 1;
+    setSelecionados(new Set());
     // Filtro de coluna que continua marcado segue valendo para a busca nova.
     setAbriuFiltroColuna(tabela.totalFiltros > 0);
     setAppliedFilters(buildFiltersFromForm());
@@ -1099,13 +1154,13 @@ export function Members() {
         'Regional': m.regionalName || '',
         'Campo': m.fieldName || '',
         'Situação': m.membershipStatus || '',
-        'Membro desde': m.membershipDate ? new Date(m.membershipDate).toLocaleDateString('pt-BR') : '',
+        'Membro desde': formatarDataPura(m.membershipDate),
         'Telefone': formatPhone(m.mobile || m.phone) || '',
         'Email': m.email || '',
         'CPF': formatCpf(m.cpf) || '',
         'Estado Civil': m.maritalStatus || '',
         'Cônjuge': m.spouseName || '',
-        'Nascimento': m.birthDate ? new Date(m.birthDate).toLocaleDateString('pt-BR') : '',
+        'Nascimento': formatarDataPura(m.birthDate),
         'Endereço': [m.addressStreet, m.addressNumber, m.addressNeighborhood].filter(Boolean).join(', '),
         'Cidade': m.addressCity || '',
         'UF': m.addressState || '',
@@ -1227,6 +1282,7 @@ export function Members() {
       }
 
       // 3. Confirma exclusão: sincroniza cache com banco em background
+      marcarMembros([deleteTarget.id], false);
       invalidateMembers();
     } catch (deleteError) {
       // 4. Rollback: restaura o membro na tela se o servidor recusou
@@ -1336,7 +1392,7 @@ export function Members() {
           <Permissao chave="members.members.imprimir" rotulo="Imprimir — Members" herda="members.view">
             <button
               type="button"
-              onClick={() => setPrintModalOpen(true)}
+              onClick={() => setEscolhaImpressaoAberta(true)}
               disabled={isAnyActionActive}
               title="Imprimir"
               className="flex h-10 items-center gap-2 whitespace-nowrap rounded-[10px] border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:pointer-events-none disabled:opacity-50 md:px-3.5 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
@@ -1568,6 +1624,22 @@ export function Members() {
           </section>
         ) : (
           <section className="@container relative overflow-hidden rounded-[18px] border border-[#e8ecf1] bg-white md:rounded-[22px] dark:border-slate-700 dark:bg-slate-800">
+            {/* Quantos a busca encontrou e quantos estão marcados */}
+            <div className="flex min-h-[46px] flex-wrap items-center gap-x-4 gap-y-1 border-b border-[#eef2f6] px-3.5 py-2 text-[13px] text-slate-600 @3xl:px-5 dark:border-slate-700 dark:text-slate-300">
+              <span aria-live="polite">
+                {isLoadingScreen ? 'Buscando...' : <><b className="text-slate-900 dark:text-white">{totalEncontrado.toLocaleString('pt-BR')}</b> {totalEncontrado === 1 ? 'membro encontrado' : 'membros encontrados'}</>}
+                {selecaoAtual.length > 0 && <> · <b className="text-slate-900 dark:text-white">{selecaoAtual.length.toLocaleString('pt-BR')}</b> {selecaoAtual.length === 1 ? 'selecionado' : 'selecionados'}</>}
+              </span>
+              {podeSelecionar && !isLoadingScreen && totalEncontrado > 0 && selecaoAtual.length < totalEncontrado && (
+                <button type="button" onClick={() => void selecionarTodos()} disabled={selecionandoTodos || isRefetching || carregandoBuscaInteira} className="flex items-center gap-1.5 font-semibold text-slate-900 hover:underline disabled:opacity-50 dark:text-white">
+                  {selecionandoTodos && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  Selecionar todos
+                </button>
+              )}
+              {selecaoAtual.length > 0 && (
+                <button type="button" onClick={() => setSelecionados(new Set())} className="font-semibold text-slate-500 hover:underline dark:text-slate-400">Limpar seleção</button>
+              )}
+            </div>
             {isRefetching && (
               <div className="absolute inset-0 z-20 flex items-start justify-center bg-white/60 pt-24 backdrop-blur-[1px] dark:bg-slate-900/60">
                 <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-600 shadow-md dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
@@ -1579,6 +1651,19 @@ export function Members() {
 
             {/* Cabeçalho da tabela (some no celular, onde cada linha vira um cartão) */}
             <div style={gradeColunas} className={`hidden items-center gap-4 border-b border-[#eef2f6] bg-slate-50 px-5 py-3 text-xs font-bold uppercase tracking-[.04em] text-slate-500 @3xl:grid ${classeGrade} dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-400`}>
+              {podeSelecionar && (
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={marcadosNaPagina > 0 && !paginaMarcada ? 'mixed' : paginaMarcada}
+                  aria-label="Selecionar todos desta página"
+                  title="Selecionar todos desta página"
+                  onClick={() => marcarMembros(linhasTabela.map((m) => m.id), !paginaMarcada)}
+                  className="-m-2 grid place-items-center p-2"
+                >
+                  <CaixaMarcar marcado={paginaMarcada} parcial={marcadosNaPagina > 0} />
+                </button>
+              )}
               {colunasTabela.filter((c) => ver(c.id)).map((c) =>
                 c.id === 'acoes' ? (
                   <span key={c.id} className="flex items-center justify-end gap-1">
@@ -1635,6 +1720,18 @@ export function Members() {
                     className={`flex items-center gap-3 border-t border-[#f1f5f9] px-3.5 py-3 transition-colors first:border-t-0 hover:bg-slate-50 @3xl:grid @3xl:gap-4 @3xl:px-5 ${classeGrade} dark:border-slate-700 dark:hover:bg-slate-700/40`}
                     style={{ ...gradeColunas, animation: `nmRowIn .3s ease ${Math.min(index, 12) * 18}ms both` }}
                   >
+                    {podeSelecionar && (
+                      <button
+                        type="button"
+                        role="checkbox"
+                        aria-checked={selecionados.has(member.id)}
+                        aria-label={`Selecionar ${member.fullName}`}
+                        onClick={() => marcarMembros([member.id], !selecionados.has(member.id))}
+                        className="-m-2 grid flex-none place-items-center p-2"
+                      >
+                        <CaixaMarcar marcado={selecionados.has(member.id)} />
+                      </button>
+                    )}
                     <Link
                       to={`/app-ui/members/${member.id}`}
                       title="Abrir perfil do membro"
@@ -1712,7 +1809,7 @@ export function Members() {
                     </button>
 
                     {ver('desde') && <span className="hidden text-[13px] text-slate-700 @6xl:block dark:text-slate-300">
-                      {member.membershipDate ? new Date(member.membershipDate).toLocaleDateString('pt-BR') : '—'}
+                      {formatarDataPura(member.membershipDate) || '—'}
                     </span>}
 
                     <span className="hidden justify-end gap-1 @3xl:flex">
@@ -2084,6 +2181,32 @@ export function Members() {
         </>
       ) : null}
 
+      {escolhaImpressaoAberta && (
+        <EscolhaImpressaoModal
+          selecionados={selecaoAtual.length}
+          total={hasSearched ? totalEncontrado : 0}
+          onClose={() => setEscolhaImpressaoAberta(false)}
+          onListagem={() => { setEscolhaImpressaoAberta(false); setPrintModalOpen(true); }}
+          onFicha={() => {
+            const marcados = registrosSelecionados();
+            setEscolhaImpressaoAberta(false);
+            setFicha(selecaoAtual.length
+              ? { amostra: marcados, total: marcados.length, selecao: true }
+              : { amostra: linhasTabela, total: totalEncontrado, selecao: false });
+          }}
+        />
+      )}
+      {ficha && (
+        <FichaMembroModal
+          amostra={ficha.amostra}
+          total={ficha.total}
+          carregarTodos={ficha.selecao ? undefined : membrosDaBusca}
+          impressoPor={storedUser.fullName || storedUser.name || ''}
+          onClose={() => setFicha(null)}
+          onImprimiu={(quantidade) => logClientAudit('read', `Imprimiu ficha com foto de ${quantidade} membro(s)`, 'Lista de Membros')}
+        />
+      )}
+
       <PrintModal
         open={printModalOpen}
         onClose={() => setPrintModalOpen(false)}
@@ -2121,12 +2244,13 @@ export function Members() {
         defaultSort="fullName"
         onPrint={async (orientation, sortBy, selectedColumns, groupByChurch) => {
           logClientAudit('read', 'Imprimiu relatório ou ficha de membros', 'Lista de Membros');
-          // Imprime TODOS os membros do filtro atual (não só a página exibida).
+          // Com membros marcados, só eles; sem seleção, TODOS os do filtro atual
+          // (não só a página exibida).
           let allMembers: MemberRecord[];
           setPreparingPrint(true);
           try {
             // Mesmos filtros de coluna da tabela, aplicados a todos os membros da busca.
-            allMembers = tabela.aplicarFiltros(todosDaBusca ?? (await fetchAllMembers()));
+            allMembers = selecaoAtual.length > 0 ? registrosSelecionados() : await membrosDaBusca();
           } catch (err) {
             console.error(err);
             setError('Erro ao preparar a impressão de todos os membros.');
@@ -2167,7 +2291,7 @@ export function Members() {
             churchName: m.churchName || '—',
             regionalName: m.regionalName || m.regional?.name || m.church?.regional?.name || '—',
             membershipStatus: m.membershipStatus || '—',
-            membershipDate: m.membershipDate ? new Date(m.membershipDate).toLocaleDateString('pt-BR') : '—',
+            membershipDate: formatarDataPura(m.membershipDate) || '—',
             phone: m.mobile || m.phone || '—',
             email: m.email || '—',
             cpf: m.cpf ? formatCpf(m.cpf) : '—',
@@ -2175,7 +2299,7 @@ export function Members() {
             spouseName: m.spouseName || '—',
             fatherName: m.fatherName || '—',
             motherName: m.motherName || '—',
-            birthDate: m.birthDate ? new Date(m.birthDate).toLocaleDateString('pt-BR') : '—',
+            birthDate: formatarDataPura(m.birthDate) || '—',
             addressStreet: [m.addressStreet, m.addressNumber, m.addressNeighborhood].filter(Boolean).join(', ') || '—',
             addressCity: m.addressCity || '—',
             addressState: m.addressState || '—',

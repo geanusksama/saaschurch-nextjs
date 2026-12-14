@@ -2,6 +2,17 @@
   "_comoUsar": "Lista exibida na telinha 'Nova versão disponível' (src/components/pwa/ServiceWorkerRegister.tsx). A cada versão, acrescente uma entrada NO TOPO com a data e o que mudou, em linguagem simples para quem usa o sistema. A telinha mostra só a primeira entrada.",
   "versoes": [
     {
+      "data": "2026-12-14",
+      "titulo": "Ficha de membro com foto para imprimir",
+      "itens": [
+        "Secretaria → Lista de Membros: agora dá para marcar um, vários ou todos os membros, e a tela mostra quantos a busca encontrou.",
+        "O botão Imprimir pergunta se você quer a listagem ou a ficha com foto. Na ficha, você escolhe os dados que saem e vê a prévia antes de imprimir.",
+        "A ficha pode sair \"Com histórico\": batismo, consagrações, títulos, funções, transferências, outras igrejas e família. Vale para um ou vários membros.",
+        "O perfil do membro também ganhou o botão \"Imprimir ficha\".",
+        "Corrigido: a Lista de Membros e o perfil mostravam algumas datas com um dia a menos."
+      ]
+    },
+    {
       "data": "2026-12-10",
       "titulo": "Diário da EBD mais rápido ao excluir lições",
       "itens": [

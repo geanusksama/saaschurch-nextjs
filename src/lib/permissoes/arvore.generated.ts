@@ -1752,6 +1752,12 @@ export const COMPONENTES_PERMISSAO: DefPermissao[] = [
     "arquivo": "src/components/app-ui/MemberProfile.tsx"
   },
   {
+    "chave": "members.member_profile.imprimir_ficha",
+    "rotulo": "Imprimir ficha — Member Profile",
+    "herda": "members.view",
+    "arquivo": "src/components/app-ui/MemberProfile.tsx"
+  },
+  {
     "chave": "members.member_profile.nova_funcao",
     "rotulo": "Nova função — Member Profile",
     "herda": "members.view",
@@ -1852,6 +1858,18 @@ export const COMPONENTES_PERMISSAO: DefPermissao[] = [
     "rotulo": "Imprimir — Members",
     "herda": "members.view",
     "arquivo": "src/components/app-ui/Members.tsx"
+  },
+  {
+    "chave": "members.members.imprimir_ficha",
+    "rotulo": "Imprimir ficha com foto — Members",
+    "herda": "members.members.imprimir",
+    "arquivo": "src/components/app-ui/FichaMembroModal.tsx"
+  },
+  {
+    "chave": "members.members.imprimir_historico",
+    "rotulo": "Imprimir ficha com histórico — Members",
+    "herda": "members.view",
+    "arquivo": "src/components/app-ui/FichaMembroModal.tsx"
   },
   {
     "chave": "members.members.novo_membro",

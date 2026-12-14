@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, ArrowLeft, ArrowRight, Camera, Check, CheckCircle2, Edit, FileText, Info, Pencil, Plus, Search, Star, Trash2, UserPlus, X, Zap, ZoomIn, ZoomOut } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, Camera, Check, CheckCircle2, Edit, FileText, Info, Pencil, Plus, Printer, Search, Star, Trash2, UserPlus, X, Zap, ZoomIn, ZoomOut } from "lucide-react";
 import { normalizarSituacaoMembro } from '@/lib/situacaoMembro';
 import { Link, useParams } from "react-router";
 import { MemberEditDrawer } from "./MemberEditDrawer";
+import { FichaMembroModal } from "./FichaMembroModal";
 import { ConfirmDialog } from "./shared/ConfirmDialog";
 import {
   PreviousChurchFields,
@@ -17,6 +18,8 @@ import { apiBase } from '../../lib/apiBase';
 import { ConfirmarTituloReadmissao } from '../ecclesiastical/ConfirmarTituloReadmissao';
 import { ehServicoDeReadmissao } from '../../lib/readmissaoTitulo';
 import { supabase } from '../../lib/supabaseClient';
+import { logClientAudit } from '../../lib/auditClient';
+import { formatarDataRegistro } from '../../lib/dataSemFuso';
 import { Permissao } from '../../lib/permissoes/Permissao';
 
 function authFetch(url: string, options: RequestInit = {}) {
@@ -29,6 +32,15 @@ function authFetch(url: string, options: RequestInit = {}) {
       "Content-Type": "application/json",
     },
   });
+}
+
+function nomeDoUsuario(): string {
+  try {
+    const u = JSON.parse(localStorage.getItem("mrm_user") || "{}");
+    return u.fullName || u.name || "";
+  } catch {
+    return "";
+  }
 }
 
 async function uploadFile(file: File): Promise<string> {
@@ -57,9 +69,7 @@ function initials(name: string | null | undefined) {
 
 function fmtDate(v: string | null | undefined) {
   if (!v) return "-";
-  const d = new Date(v);
-  if (isNaN(d.getTime())) return "-";
-  return d.toLocaleDateString("pt-BR");
+  return formatarDataRegistro(v) || "-";
 }
 
 function statusLabel(status: string | null | undefined) {
@@ -174,6 +184,7 @@ export function MemberProfile() {
   const [activeTab, setActiveTab] = useState<Tab>("historico");
   const [showOccModal, setShowOccModal] = useState(false);
   const [showEditDrawer, setShowEditDrawer] = useState(false);
+  const [fichaAberta, setFichaAberta] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [photoPreview, setPhotoPreview] = useState<{ file: File; url: string } | null>(null);
   const [photoSizeError, setPhotoSizeError] = useState(false);
@@ -578,6 +589,16 @@ export function MemberProfile() {
               <Star className="h-4 w-4" />
               Favoritar
             </button>
+            <Permissao chave="members.member_profile.imprimir_ficha" rotulo="Imprimir ficha — Member Profile" herda="members.view">
+              <button
+                onClick={() => setFichaAberta(true)}
+                disabled={!member}
+                className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#e8ecf1] bg-white px-4 text-[13px] font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              >
+                <Printer className="h-4 w-4" />
+                Imprimir ficha
+              </button>
+            </Permissao>
             <Permissao chave="members.member_profile.editar" rotulo="Editar — Member Profile" herda="members.view">
               <button
                 onClick={() => setShowEditDrawer(true)}
@@ -736,7 +757,7 @@ export function MemberProfile() {
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[13.5px] font-semibold">{h.action || h.serviceName || "—"}</p>
                     <p className="truncate text-[11px] text-white/50">
-                      {h.createdAt ? new Date(h.createdAt).toLocaleDateString("pt-BR") : "—"}{h.serviceName ? ` · ${h.serviceName}` : ""}
+                      {h.createdAt ? fmtDate(h.createdAt) : "—"}{h.serviceName ? ` · ${h.serviceName}` : ""}
                     </p>
                   </div>
                   <span className="shrink-0 font-mono text-[10px] text-white/50">{(h.card?.protocol || h.id).slice(-6).toUpperCase()}</span>
@@ -819,6 +840,21 @@ export function MemberProfile() {
         </div>
       </div>
       </>
+      )}
+
+      {member && fichaAberta && (
+        <FichaMembroModal
+          amostra={[{
+            ...member,
+            churchName: member.church?.name,
+            regionalName: member.church?.regional?.name || member.regional?.name,
+            churchFunctions: activeFunctions.map((f) => ({ function: { name: f.name } })),
+          }]}
+          total={1}
+          impressoPor={nomeDoUsuario()}
+          onClose={() => setFichaAberta(false)}
+          onImprimiu={() => logClientAudit('read', `Imprimiu a ficha do membro ${member.fullName}`, 'Perfil do Membro')}
+        />
       )}
 
       {member && (
@@ -960,7 +996,7 @@ export function MemberProfile() {
             </div>
             <div>
               <p className="text-[30px] font-light leading-none text-slate-900 dark:text-white">
-                {lastService?.createdAt ? new Date(lastService.createdAt).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) : "—"}
+                {lastService?.createdAt ? fmtDate(lastService.createdAt).slice(0, 5) : "—"}
               </p>
               <p className="mt-1 text-[12px] font-medium text-slate-500 dark:text-slate-400">Última atividade</p>
             </div>
@@ -1177,7 +1213,7 @@ function TitulosTab({ memberId, refreshKey }: { memberId: string; refreshKey: nu
           {rows.map((r) => (
             <tr key={r.id} className="hover:bg-slate-50 transition-colors">
               <td className="py-3 pr-4 whitespace-nowrap text-slate-500 text-xs">
-                {new Date(r.createdAt).toLocaleDateString("pt-BR")}
+                {fmtDate(r.createdAt)}
               </td>
               <td className="py-3 pr-4 text-slate-500 italic">{r.previousTitle || "—"}</td>
               <td className="py-3 pr-4 font-semibold text-slate-800">{r.newTitle}</td>
@@ -1232,7 +1268,8 @@ const RELATIONSHIP_LABELS: Record<string, string> = {
 
 function calcAge(birth: string | null | undefined): string {
   if (!birth) return '—';
-  const d = new Date(birth);
+  // Só a data: no fuso daqui, meia-noite UTC cairia no dia anterior.
+  const d = new Date(`${birth.slice(0, 10)}T00:00:00`);
   if (isNaN(d.getTime())) return '—';
   const now = new Date();
   let age = now.getFullYear() - d.getFullYear();
@@ -2735,7 +2772,7 @@ function HistoricoTab({
                     </span>
                   </td>
                   <td className="whitespace-nowrap px-5 py-4 text-slate-600 dark:text-slate-300">
-                    {h.createdAt ? new Date(h.createdAt).toLocaleDateString("pt-BR") : "—"}
+                    {h.createdAt ? fmtDate(h.createdAt) : "—"}
                   </td>
                   <td className="px-5 py-4 text-slate-600 dark:text-slate-300">{h.card?.church?.name || h.church?.name || "—"}</td>
                   <td className="whitespace-nowrap px-5 py-4 text-slate-600 dark:text-slate-300">
